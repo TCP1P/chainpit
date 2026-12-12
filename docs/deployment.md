@@ -41,24 +41,23 @@ Startup is for one instance and cleanup for five, both in milliseconds.
 
 | Chain | Idle RSS | 1 RSS | 5 RSS | CPU % | 5 disk | Start | Cleanup | Image MiB |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| evm | 14.9 | 36.0 | 107.4 | 0.8 | 0.3 | 12104 | 249 | 316 |
-| bitcoin | 9.9 | 69.2 | 299.6 | 1.5 | 86.2 | 3358 | 70 | 201 |
-| solana | 9.9 | 103.3 | 428.4 | 1.5 | 0.3 | 2231 | 43 | 394 |
-| near | 9.2 | 134.4 | 642.9 | 87.1 | 27.2 | 6871 | 162 | 303 |
-| cosmos | 9.0 | 163.3 | 906.1 | 130.1 | 19.3 | 11509 | 135 | 412 |
-| ton | 9.9 | 184.0 | 835.9 | 2.0 | 0.2 | 1687 | 69 | 392 |
-| starknet | 9.8 | 201.8 | 960.7 | 0.5 | 0.2 | 11231 | 79 | 445 |
-| polkadot | 9.9 | 219.6 | 732.2 | 8.3 | 9.6 | 10792 | 59 | 527 |
-| sui | 9.8 | 411.9 | 2058.1 | 65.5 | 33.1 | 2737 | 176 | 439 |
-| aptos | 9.2 | 955.4 | 5564.4 | 137.2 | 99.7 | 40071 | 1084 | 471 |
+| evm | 10.2 | 31.8 | 111.9 | 0.0 | 0.3 | 1210 | 12 | 316 |
+| bitcoin | 9.8 | 69.0 | 299.3 | 2.0 | 86.2 | 2998 | 34 | 201 |
+| solana | 10.1 | 102.9 | 426.7 | 2.0 | 0.3 | 1923 | 38 | 394 |
+| near | 10.0 | 134.8 | 644.2 | 108.3 | 30.5 | 12224 | 176 | 303 |
+| cosmos | 10.0 | 169.1 | 870.2 | 64.4 | 18.2 | 11891 | 77 | 413 |
+| ton | 9.9 | 184.1 | 828.4 | 3.5 | 0.3 | 3184 | 56 | 392 |
+| starknet | 9.8 | 201.7 | 959.8 | 0.0 | 0.3 | 8395 | 78 | 445 |
+| polkadot | 10.0 | 194.9 | 758.9 | 1.0 | 9.6 | 7769 | 66 | 527 |
+| sui | 9.9 | 412.4 | 2106.6 | 74.2 | 38.8 | 3332 | 174 | 439 |
+| aptos | 9.8 | 981.0 | 5425.5 | 141.2 | 97.5 | 22944 | 568 | 471 |
 
-EVM ran on Windows x64. Docker Desktop ran the other engines with two CPUs
-and 3 GiB, raised to 9 GiB for Aptos. Image sizes come from Docker's
-local size for each packaged challenge. The Aptos size was measured
-separately after the resource run.
+All engines ran on Linux x64 in Docker Desktop with two CPUs and 3 GiB,
+raised to 9 GiB for Aptos. Image sizes come from Docker's local size
+for each packaged challenge.
 The test raised the Sui and Aptos caps temporarily. Both still default to one.
 
-These samples span development builds on a shared host. CPU and disk can round to zero
+These samples use the same source snapshot on a shared host. CPU and disk can round to zero
 during idle periods. Allow room for compilation, startup peaks, concurrent
 deployment and chain growth. Discard CPU readings from older Linux reports
 without cpu_sample_ms. Those reports used an incomplete process refresh.

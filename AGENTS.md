@@ -18,6 +18,7 @@ Track open plan requirements and verification in [acceptance](docs/acceptance.md
 - `just setup` installs development dependencies.
 - `just check` and `just test` run fast checks.
 - `just test-chain evm` tests one simulator.
+- `just verify evm` runs the offline runtime, Compose, browser and benchmark checks.
 - `just dev evm` runs a disposable local project.
 - `just ci` runs the shared checks. See docs/development.md for direct commands.
 

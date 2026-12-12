@@ -1,0 +1,87 @@
+{
+  "date": "2026-12-12",
+  "host": "Docker Desktop on Windows x64, Linux containers",
+  "cpus": 2,
+  "memory_limit_bytes": 1073741824,
+  "template": "evm",
+  "transport": "HTTPS via Caddy on loopback",
+  "max_instances": 5,
+  "session_seconds": 1800,
+  "read_method": "eth_chainId",
+  "pause_between_rounds_seconds": 1,
+  "groups": [
+    "initial",
+    "repeat",
+    "repeat",
+    "after restart",
+    "after expiry"
+  ],
+  "release": {
+    "commit": "0e23c8d10cd1a7490a783f82328e0121d8734f09",
+    "runtime_id": "sha256:b2dbd1382b395c5c18fb4797d517a1daef047902200b2291c8eaad99c696271d",
+    "runtime_bytes": 331138939,
+    "challenge_id": "sha256:c9e4f9a013ed8cd69599482dc0add10ee7b734985f7b6d58e3a0614d69a602c2",
+    "group_startup_seconds": [
+      3.56,
+      3.12,
+      3.76,
+      2.94,
+      3.59
+    ],
+    "group_cleanup_seconds": [
+      0.03,
+      0.04,
+      0.03,
+      0.03,
+      0.03
+    ],
+    "rpc_reads": 8880,
+    "rpc_p95_ms": 15.8,
+    "failed_reads": 0,
+    "slots_recovered_after_expiry": 5
+  },
+  "candidate": {
+    "commit": "e1e7e02b14caec208e68695638350b198fcb4a5e",
+    "runtime_id": "sha256:0960a7365e8a2670a22635d285180d8448f73ca455995248012557ec404bd33d",
+    "runtime_bytes": 331150710,
+    "challenge_id": "sha256:c0c254fe90c563f2e838a1c0759e81ea243c6c9190cc0a9346ec3904006c873c",
+    "group_startup_seconds": [
+      3.01,
+      2.96,
+      2.94,
+      2.94,
+      3.66
+    ],
+    "group_cleanup_seconds": [
+      0.02,
+      0.02,
+      0.02,
+      0.02,
+      0.03
+    ],
+    "rpc_reads": 8870,
+    "rpc_p95_ms": 18.3,
+    "failed_reads": 0,
+    "slots_recovered_after_expiry": 5,
+    "container": {
+      "before": {
+        "cpu_us": 5844582,
+        "peak_bytes": 270098432,
+        "memory_bytes": 11468800,
+        "writable_bytes": 20480
+      },
+      "loaded": {
+        "cpu_us": 11538878,
+        "peak_bytes": 271302656,
+        "memory_bytes": 33153024,
+        "writable_bytes": 81920
+      },
+      "expired": {
+        "cpu_us": 18656280,
+        "peak_bytes": 271302656,
+        "memory_bytes": 12484608,
+        "writable_bytes": 20480
+      }
+    }
+  }
+}

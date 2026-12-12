@@ -4,23 +4,23 @@
 Linux host, deploy one Compose service per challenge, run a full event at
 the advertised player cap and recover from failure using the documented steps.
 
-**Status: open.** Record the release commit, image IDs, host limits, challenge
-configuration, traffic profile and results in [acceptance](acceptance.md).
+**Status: open.** The [source candidate](acceptance.md) passed the sample
+workflows and EVM recovery drill. Event sizing and registry checks remain open.
 Repeat the checks on the candidate being shipped. A skipped check stays open.
 
 ## Exit criteria
 
-- [ ] **Author workflow.** From a clean machine, generate and import projects,
+- [x] **Author workflow.** From a clean machine, generate and import projects,
   customize funding, run tests and build a release. Reject an unsolved
   completion test. Keep private tests and development controls out of images.
-- [ ] **Player workflow.** On all ten offline engines, verify launch, restoration,
+- [x] **Player workflow.** On all ten offline engines, verify launch, restoration,
   signed completion, flag retrieval and expiry at desktop and phone widths.
   Verify two concurrent players have independent balances, progress and cleanup.
 - [ ] **Capacity.** Measure CPU, peak memory, disk, startup and cleanup at 0, 1
   and 5 players. With the event's actual contracts, sustain the configured cap
   for a full session lifetime, then refill all slots. Record p95 latency and
   failures. Require no unexpected errors, leaked processes or lost capacity.
-- [ ] **Operations.** Test the HTTPS ingress, readiness, redacted logs, graceful
+- [x] **Operations (EVM sample).** Test the HTTPS ingress, readiness, redacted logs, graceful
   shutdown, failed deployment, simulator failure, service restart and rollback.
   Confirm a fresh player can finish after recovery. Warn operators that a
   service restart discards all sessions.

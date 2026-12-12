@@ -8,10 +8,9 @@ from concurrent.futures import ThreadPoolExecutor
 from itertools import count
 
 import requests
-from web3 import Web3
 
 
-def launch(base):
+def launch(base, timeout=100):
     user = requests.Session()
     user.headers.update({"x-chainpit": "1"})
     proof = user.get(base + "/api/status", timeout=10).json()["challenge"]
@@ -20,7 +19,7 @@ def launch(base):
         for n in count()
         if hashlib.sha256(f"{proof}:{n}".encode()).digest()[:2] < b"\x00\x04"
     )
-    response = user.post(base + "/api/start", json={"nonce": nonce}, timeout=100)
+    response = user.post(base + "/api/start", json={"nonce": nonce}, timeout=timeout)
     response.raise_for_status()
     info = response.json()
     assert (
@@ -30,11 +29,15 @@ def launch(base):
     return user, info
 
 
-def flag(base, user):
-    return user.post(base + "/api/flag", json={}, timeout=10).json()
+def flag(base, user, timeout=10):
+    response = user.post(base + "/api/flag", json={}, timeout=timeout)
+    response.raise_for_status()
+    return response.json()
 
 
 def finish(base, info):
+    from web3 import Web3
+
     client = Web3(Web3.HTTPProvider(base + info["rpc"]))
     sender = client.eth.account.from_key(info["player"]["key"])
     assert client.eth.get_balance(sender.address) == 10**19

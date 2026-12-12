@@ -7,12 +7,31 @@ import shutil
 import subprocess
 import sys
 import time
+from collections import Counter
 from pathlib import Path
 
 import pytest
 from revision import collect, validate_image, validate_release
+from traffic import percentile, perform, workload
 
 cli = os.getenv("CHAINPIT_BIN", "chainpit")
+
+
+def test_rehearsal_workload(tmp_path):
+    path = tmp_path / "workload.py"
+    path.write_text("def probe(rpc, instance): return False\n")
+    with pytest.raises(SystemExit, match="Define complete"):
+        workload(path)
+    with path.open("a") as file:
+        file.write("def complete(rpc, instance): raise ValueError(rpc)\n")
+    probe, complete = workload(path)
+    info = {"rpc": "/private-path"}
+    with pytest.raises(ValueError, match="return None"):
+        perform(probe, "https://localhost", info)
+    with pytest.raises(RuntimeError, match="complete failed") as exc:
+        perform(complete, "https://localhost", info)
+    assert "private-path" not in str(exc.value)
+    assert percentile(Counter({3: 18, 21: 1, 4000: 1})) == 2.1
 
 
 def test_revision_gate():

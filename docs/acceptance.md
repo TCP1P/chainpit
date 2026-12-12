@@ -63,3 +63,9 @@ The candidate container used 12.8 CPU seconds from launch through expiry.
 Memory peaked at 259 MiB and fell to 12 MiB. The writable layer returned
 from 80 to 20 KiB. [Image IDs and counters](rehearsal.json) exclude the proxy
 and clients. Repeat with the event's actual contracts and traffic before sizing.
+
+The [project rehearsal](production.md#test-your-own-project) also passed
+locally with the imported Counter, two slots and a 25-second lifetime.
+All 36 block reads passed, both initial players completed and both slots
+refilled. An unfinished workload failed without creating a report or changing
+author files. Custom event workloads still require testing on the event host.

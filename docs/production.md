@@ -52,3 +52,27 @@ lifetime, reads each chain once per second, signs transactions halfway
 through, checks expiry and refills every slot. It reports RPC p95, CPU time,
 peak memory and writable layer size for the challenge container.
 Run `just verify evm` for failed provisioning and rollback.
+
+## Test your own project
+
+Add a private `tests/workload.py` to a trusted project. The
+[Counter example](challenges.md#import-a-foundry-counter) shows both callbacks.
+Run from the Chainpit checkout with the project's CLI, simulator and Python
+dependencies on PATH. Install `requests` in the driver environment.
+
+```sh
+python tests/rehearsal.py --project ../counter --cpus 2 --memory 1g --report event.json
+```
+
+- `probe(rpc, instance)` performs a representative read. `complete(rpc, instance)`
+  signs and confirms the intended transaction. Both run synchronously in
+  player threads, raise on failure and return None. The arguments are the
+  HTTPS endpoint and the public launch response. Keep private data out of logs.
+- The drill runs the project's release gate, then uses a disposable image,
+  flag and Compose service. The project's Compose overrides stay unused.
+  It uses the configured lifetime and player cap. Allow time for startup and
+  confirmation before expiry. Choose limits the host can handle.
+- The report records the image ID, startup and refill times, probe p95 and
+  container counters at idle, one player, capacity and after expiry. It is
+  created only after all players complete, expire and complete again on fresh
+  instances. Use a new output filename for each run.

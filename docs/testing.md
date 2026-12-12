@@ -84,6 +84,8 @@ retrieves the flag and verifies restart and stop. It also retries after losing
 connectivity, reloads during launch and checks two tabs after stop.
 The EVM job also tests HTTPS with a temporary local CA, simulator exit,
 redacted setup failure and rollback. It checks all five slots after recovery.
+It then runs the [Counter workload](production.md#test-your-own-project) with
+two concurrent players and a 25-second lifetime using the tested runtime.
 
 The packaging job runs tests/native_project.py with networking disabled.
 It rejects an unsolved completion test on every engine, imports an edited

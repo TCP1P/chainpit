@@ -45,6 +45,15 @@ jobs:
             cp "$CHAIN.json" candidate/report.json
             mv target/verification/run-*/"$CHAIN"/runtime.tar candidate/runtime.tar
           fi
+      - name: Rehearse an imported Counter at its configured capacity
+        if: matrix.chain == 'evm'
+        run: |
+          export CHAINPIT_BASE="$(jq -r .runtime_tag evm.json)"
+          tools=$(mktemp -d)
+          docker run --rm --network none --entrypoint tar "${CHAINPIT_BASE%:*}:checks" \
+            -C /usr/local/bin -cf - chainpit forge anvil | tar -xf - -C "$tools"
+          export PATH="$tools:$PATH" CHAINPIT_PYTHON="$(command -v python)"
+          python tests/import_counter.py --rehearse
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: measurements-${{ matrix.chain }}

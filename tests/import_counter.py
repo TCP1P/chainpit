@@ -3,6 +3,7 @@
 import json
 import re
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -51,6 +52,7 @@ def import_counter(root: Path) -> None:
         "deploy.py",
         "verify.py",
         "tests/test_counter.py",
+        "tests/workload.py",
     ]
     for name, contents in examples:
         path = root / name
@@ -63,6 +65,7 @@ def import_counter(root: Path) -> None:
         result["release"] and (root / "bundle/out/Counter.sol/Counter.json").is_file()
     )
     assert not (root / "bundle/out/Counter.t.sol").exists()
+    assert not (root / "bundle/tests").exists()
     assert all((root / name).read_text() == body for name, body in originals.items())
     run("forge", "test")
     print(
@@ -72,4 +75,24 @@ def import_counter(root: Path) -> None:
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as folder:
-        import_counter(Path(folder))
+        root = Path(folder)
+        import_counter(root)
+        if "--rehearse" in sys.argv:
+            with (root / "chainpit.toml").open("a") as file:
+                file.write("\n[instance]\nmax_instances = 2\ntimeout = 25\n")
+            report = root / "report.json"
+            subprocess.run(
+                [
+                    sys.executable,
+                    Path(__file__).with_name("rehearsal.py"),
+                    "--project",
+                    root,
+                    "--report",
+                    report,
+                ],
+                check=True,
+            )
+            result = json.loads(report.read_text())
+            assert result["players"] == result["slots_recovered"] == 2
+            assert result["seconds"] == 25 and result["rpc_reads"] > 0
+            assert result["failed_reads"] == 0

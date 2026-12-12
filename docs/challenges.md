@@ -85,3 +85,29 @@ def test_completion(challenge):
 ```
 
 Run `forge test`, then `chainpit build --release`.
+
+For an optional [event rehearsal](production.md#test-your-own-project), keep
+this workload beside the Counter tests. Each call uses only player information.
+
+```python
+# tests/workload.py
+from web3 import Web3
+
+
+def probe(rpc, instance):
+    assert Web3(Web3.HTTPProvider(rpc)).eth.block_number > 0
+
+
+def complete(rpc, instance):
+    eth = Web3(Web3.HTTPProvider(rpc)).eth
+    player = eth.account.from_key(instance["player"]["key"])
+    abi = [{"type": "function", "name": "setNumber", "stateMutability": "nonpayable",
+            "inputs": [{"name": "n", "type": "uint256"}], "outputs": []}]
+    counter = eth.contract(address=Web3.to_checksum_address(instance["target"]), abi=abi)
+    tx = counter.functions.setNumber(42).build_transaction(
+        {"from": player.address, "nonce": eth.get_transaction_count(player.address)}
+    )
+    signed = player.sign_transaction(tx)
+    tx_id = eth.send_raw_transaction(signed.raw_transaction)
+    assert eth.wait_for_transaction_receipt(tx_id).status == 1
+```

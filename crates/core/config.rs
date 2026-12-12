@@ -156,16 +156,18 @@ pub struct Project {
     pub file: PathBuf,
     pub cfg: Config,
 }
+pub fn nearest(root: &Path) -> Option<PathBuf> {
+    root.ancestors()
+        .map(|p| p.join("chainpit.toml"))
+        .find(|p| p.is_file())
+}
 pub fn find(file: Option<&Path>) -> Result<PathBuf> {
     if let Some(f) = file {
         return f
             .canonicalize()
             .with_context(|| format!("missing {}", f.display()));
     }
-    std::env::current_dir()?
-        .ancestors()
-        .map(|p| p.join("chainpit.toml"))
-        .find(|p| p.is_file())
+    nearest(&std::env::current_dir()?)
         .context("No chainpit.toml found. Run chainpit init or chainpit new NAME --chain evm.")
 }
 pub fn local(root: &Path, name: &str) -> Result<PathBuf> {
@@ -283,8 +285,23 @@ fn discover_move(root: &Path, include: &mut Vec<String>) -> Result<()> {
 
 impl Project {
     pub fn load(file: PathBuf, defaults: bool) -> Result<Self> {
-        let root = file.parent().context("config path")?.to_owned();
         let src = fs::read_to_string(&file)?;
+        Self::parse(file, src, defaults)
+    }
+
+    #[cfg(feature = "dev")]
+    pub fn defaults(root: &Path, chain: &str) -> Result<Self> {
+        ensure!(
+            CHAINS.iter().any(|(id, _)| *id == chain),
+            "Unknown chain '{chain}'. Run chainpit chains."
+        );
+        // Reuse normal validation and allocation defaults without writing a project.
+        let src = format!("name = \"challenge\"\nchain = \"{chain}\"\n");
+        Self::parse(root.join("chainpit.toml"), src, true)
+    }
+
+    fn parse(file: PathBuf, src: String, defaults: bool) -> Result<Self> {
+        let root = file.parent().context("config path")?.to_owned();
         let mut cfg: Config = toml::from_str(&src).map_err(|e: toml::de::Error| {
             let msg = e.message();
             let mut hint = String::new();

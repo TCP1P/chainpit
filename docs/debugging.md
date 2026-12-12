@@ -9,6 +9,11 @@ chainpit debug
 
 Use a second terminal in the project with the same Python environment.
 
+In a source build, check tools before creating a project with
+`chainpit doctor --chain solana`. Without `--chain`, doctor uses the nearest
+project and falls back to EVM outside one. It reports executable paths.
+Use `chainpit check` to exercise the tools together.
+
 For automation, `chainpit run --port 0 --json` selects a free port and
 prints a startup record with the URL, chain and status. Read the first
 line while the server is running. Use `chainpit stop` from the same project.

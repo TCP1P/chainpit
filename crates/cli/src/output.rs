@@ -90,7 +90,7 @@ pub fn print(action: &Action, value: &Value) {
         Action::Build { .. } => {
             println!("Built {}\nRun docker compose up -d", text(&value["image"]))
         }
-        Action::Doctor => {
+        Action::Doctor { .. } => {
             for (tool, path) in value.as_object().unwrap() {
                 println!("{tool:24} {}", text(path));
             }

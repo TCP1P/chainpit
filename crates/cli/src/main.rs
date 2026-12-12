@@ -112,8 +112,12 @@ enum Action {
     Stop,
     /// Inspect resolved settings or generate an editor schema
     Config {
-        #[arg(long)]
+        /// Show the project's chain defaults, or EVM outside a project
+        #[arg(long, conflicts_with = "schema")]
         default: bool,
+        /// Preview a specific chain without loading a project
+        #[arg(long, requires = "default", conflicts_with = "config")]
+        chain: Option<String>,
         #[arg(long)]
         schema: bool,
     },
@@ -126,8 +130,12 @@ enum Action {
         #[arg(long, value_name = "DIRECTORY")]
         export: Option<PathBuf>,
     },
-    /// Locate the current project's tools
-    Doctor,
+    /// Locate project tools, or check EVM prerequisites outside a project
+    Doctor {
+        /// Check a specific chain without loading a project
+        #[arg(long, conflicts_with = "config")]
+        chain: Option<String>,
+    },
     /// Measure startup, memory, CPU, disk writes and cleanup
     Bench,
     /// List chain IDs and required engines
@@ -262,10 +270,22 @@ async fn execute(a: Cli) -> Result<Value> {
         }
         _ => {}
     }
-    let p = Project::load(
-        config::find(file)?,
-        matches!(a.cmd, Action::Config { default: true, .. }),
-    )?;
+    let p = match &a.cmd {
+        Action::Config {
+            default: true,
+            chain,
+            ..
+        }
+        | Action::Doctor { chain }
+            if file.is_none() && (chain.is_some() || config::nearest(&cwd).is_none()) =>
+        {
+            Project::defaults(&cwd, chain.as_deref().unwrap_or("evm"))?
+        }
+        _ => Project::load(
+            config::find(file)?,
+            matches!(a.cmd, Action::Config { default: true, .. }),
+        )?,
+    };
     match a.cmd {
         Action::Run { watch, port } => {
             server::run(p, port, server::Options { watch, ..output }).await?
@@ -317,13 +337,19 @@ async fn execute(a: Cli) -> Result<Value> {
         }
         Action::Check => return testing::check(&p, &project::compile(&p).await?).await,
         Action::Fixture => testing::fixture(&p).await?,
-        Action::Doctor => {
+        Action::Doctor { .. } => {
             let mut tools = vec![p.engine(), "docker"];
-            if p.cfg.chain == "evm" {
-                tools.push("forge");
-            }
             if let Some(build) = p.cfg.challenge.build.first() {
                 tools.push(build);
+            } else {
+                match p.cfg.chain.as_str() {
+                    "solana" | "cosmos" | "near" | "polkadot" => tools.push("cargo"),
+                    "starknet" => tools.push("scarb"),
+                    _ => {}
+                }
+            }
+            if p.cfg.chain == "evm" {
+                tools.push("forge");
             }
             let mut result = json!({});
             for n in tools {

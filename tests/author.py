@@ -90,6 +90,42 @@ def test_machine_output(tmp_path):
     assert len(json.loads(run(tmp_path, "chains", "--json", "--no-color"))) == 10
 
 
+def test_before_project(tmp_path):
+    def inspect(*args):
+        return json.loads(run(tmp_path, *args, "--json"))
+
+    assert inspect("config", "--default")["chain"] == "evm"
+    assert {"forge", "anvil", "python", "docker"} <= inspect("doctor").keys()
+    for row in inspect("chains"):
+        chain = row["chain"]
+        defaults = inspect("config", "--default", "--chain", chain)
+        assert defaults["chain"] == chain
+        assert defaults["instance"]["max_instances"] == (
+            1 if chain in {"sui", "aptos"} else 5
+        )
+        assert "player" in defaults["accounts"]
+        tools = inspect("doctor", "--chain", chain)
+        assert row["engine"] in tools
+        if chain == "starknet":
+            assert "scarb" in tools
+        if chain in {"solana", "cosmos", "near", "polkadot"}:
+            assert "cargo" in tools
+    assert not list(tmp_path.iterdir())
+    for args in (
+        ("config", "--chain", "sui"),
+        ("config", "--default", "--schema"),
+        ("config", "--default", "--chain", "unknown"),
+        ("config", "--default", "--config", "missing.toml"),
+        ("doctor", "--config", "missing.toml"),
+        ("doctor", "--chain", "sui", "--config", "missing.toml"),
+        ("check",),
+    ):
+        assert json.loads(run(tmp_path, *args, "--json", success=False))["error"]
+    (tmp_path / "chainpit.toml").write_text("chain = ")
+    assert "chainpit.toml" in run(tmp_path, "doctor", success=False)
+    assert "anvil" in inspect("doctor", "--chain", "evm")
+
+
 def test_cli_discovery_and_global_flags(tmp_path):
     run(tmp_path, "new", "practice", "--quiet")
     root = tmp_path / "practice"

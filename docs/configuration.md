@@ -10,6 +10,9 @@ chain = "evm"
 Run `chainpit config` to inspect the effective settings, `chainpit config --default`
 for defaults or `chainpit config --schema` for the generated editor schema.
 The nearest parent configuration wins. Use `--config PATH` for an explicit file.
+In a source build, `chainpit config --default` also works before creating a
+project. It previews EVM unless you select a chain, for example
+`chainpit config --default --chain sui`. An explicit `--chain` skips project discovery.
 
 ```toml
 name = "Timed blocks"

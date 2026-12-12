@@ -82,6 +82,11 @@ def exercise(browser, base, width, height):
         page.goto(base)
         launch = button("Launch instance →")
         expect(launch).to_be_visible()
+        button("How to play").click()
+        expect(page.locator("#guide-command")).to_contain_text("cast chain-id")
+        page.keyboard.press("Escape")
+        expect(button("How to play")).to_be_focused()
+        assert page.evaluate("document.fonts.check('600 18px Space')")
         canvas = page.locator("#scene")
         expect(canvas).to_be_visible()
         button("Pause animation").click()
@@ -107,6 +112,17 @@ def exercise(browser, base, width, height):
         layout()
         assert check.bounding_box()["y"] < height
         expect(button("Copy Test key")).to_be_visible()
+        page.locator("#fields .field").filter(has_text="Player address").locator(
+            "code"
+        ).click()
+        assert page.evaluate("window.copied") == info["player"]["address"]
+        page.locator("#fields .field").filter(has_text="Test key").locator(
+            "code"
+        ).click()
+        assert page.evaluate("window.copied") == info["player"]["address"]
+        button("Copy Test key").click()
+        assert page.evaluate("window.copied") == info["player"]["key"]
+        expect(page.locator("#lifetime")).to_have_attribute("pathLength", "100")
         check_exports(page, info, base, button)
         assert info["player"]["key"] not in page.locator("body").inner_text()
         probe = button("Test connection")
@@ -128,6 +144,10 @@ def exercise(browser, base, width, height):
         finish(base, info)
         check.click()
         expect(page.get_by_text("Challenge solved", exact=False)).to_be_visible()
+        expect(page.locator("#state")).to_have_text("Solved")
+        expect(check).not_to_be_visible()
+        button("Copy Flag").click()
+        assert page.evaluate("window.copied") == os.environ["FLAG"]
         assert os.environ["FLAG"] in page.locator("body").inner_text()
         button("Restart").click()
         with page.expect_response(base + "/api/start", timeout=120000) as new:

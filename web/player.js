@@ -2,7 +2,7 @@
 
 const $ = id => document.getElementById(id);
 const networks = {
-  evm: ['Ethereum · EVM', 'Set RPC_URL to the endpoint and confirm the chain ID with Foundry. Sign locally with the test key.', 'cast chain-id --rpc-url "$RPC_URL"'],
+  evm: ['Ethereum · EVM', 'Choose Copy as → Bash and paste it into your terminal. Run this Foundry command to confirm the chain ID.', 'cast chain-id --rpc-url "$RPC_URL"'],
   solana: ['Solana', 'Use the HTTP endpoint with solana-py. Import the base58 test key locally.'],
   bitcoin: ['Bitcoin · Regtest', 'Import the private descriptor into a regtest wallet and use the RPC endpoint for signed transactions.'],
   starknet: ['Starknet', 'Use the RPC URL with FullNodeClient in starknet-py. Sign with your predeployed player account.'],
@@ -110,13 +110,18 @@ async function copyText(value, label, secret) {
   }
 }
 
-function field(parent, label, value, secret = false) {
+function field(parent, label, value, symbol = 'file') {
+  const secret = symbol === 'key';
   const row = document.createElement('div');
   row.className = 'field';
   const content = document.createElement('div');
   const title = document.createElement('div');
   title.className = 'label';
-  title.textContent = label;
+  if (parent === 'fields') {
+    title.innerHTML = '<svg aria-hidden="true"><use/></svg>';
+    title.querySelector('use').setAttribute('href', '#' + symbol);
+  }
+  title.append(label);
   const code = document.createElement('code');
   code.textContent = secret ? '••••••••••••••••' : value;
   content.append(title, code);
@@ -124,6 +129,7 @@ function field(parent, label, value, secret = false) {
   button.title = 'Copy ' + label;
   button.setAttribute('aria-label', button.title);
   button.innerHTML = '<svg aria-hidden="true"><use href="#copy"/></svg>';
+  if (parent === 'result') button.append('Copy flag');
   let reset;
   button.onclick = async () => {
     if (await copyText(value, label, secret)) {
@@ -140,6 +146,12 @@ function field(parent, label, value, secret = false) {
     }
   };
   row.append(content, button);
+  if (parent === 'fields' && !secret) {
+    row.classList.add('copyable');
+    row.onclick = event => {
+      if (!button.contains(event.target) && window.getSelection().isCollapsed) button.click();
+    };
+  }
   $(parent).append(row);
 }
 
@@ -148,6 +160,7 @@ function progress(stage) {
   const [step, title, help] = stages[stage];
   message('state', 'Launching');
   $('welcome').hidden = false;
+  $('facts').hidden = true;
   $('workspace').hidden = $('start').hidden = true;
   $('progress').hidden = false;
   $('progress').value = step;
@@ -157,12 +170,11 @@ function progress(stage) {
 
 function countdown(instance, timeout) {
   const end = Date.now() + instance.ttl * 1000;
-  $('lifetime').max = timeout;
   function tick() {
     const left = Math.max(0, Math.ceil((end - Date.now()) / 1000));
     $('remaining').textContent = [Math.floor(left / 60), left % 60].map(n => String(n).padStart(2, '0')).join(':');
     $('remaining').classList.toggle('urgent', left < 120);
-    $('lifetime').value = left;
+    $('lifetime').style.strokeDashoffset = 100 * (1 - Math.min(1, left / timeout));
     if (!left) {
       clearInterval(timer);
       clearInstance();
@@ -182,6 +194,7 @@ function clearInstance() {
   $('formats').onclick = null;
   manual.close();
   message('toast');
+  $('lifetime').style.strokeDashoffset = 100;
   $('probe').onclick = null;
   $('probe').disabled = false;
   message('probe-result');
@@ -226,6 +239,11 @@ async function probe({chain, player, rpc}) {
 function render(status) {
   const {name, chain, objective, timeout, instance, stage} = status;
   const [network, hint, example] = networks[chain];
+  document.body.dataset.chain = chain;
+  $('network-symbol').setAttribute('href', chain === 'evm' ? '#eth' : '#cube');
+  message('guide-network', hint);
+  $('guide-command').hidden = !example;
+  message('guide-command', example || '');
   document.title = name + ' · Chainpit';
   message('title', name);
   message('chain', network);
@@ -248,15 +266,18 @@ function render(status) {
     const duration = timeout % 60 ? timeout + ' seconds' : timeout / 60 + ' min';
     message('state', 'Ready to launch');
     message('launch-title');
-    message('launch-help', duration + ' session · State resets on expiry');
+    message('launch-help');
+    $('facts').hidden = false;
+    message('duration', duration + ' session');
     message('start', 'Launch instance →');
     return;
   }
   if (active !== instance.rpc || instance.error) clearInstance();
   $('workspace').hidden = false;
   $('export').hidden = !!instance.error;
-  document.body.dataset.phase = $('result').dataset.tone === 'success' && $('result').textContent ? 'solved' : 'running';
-  $('verify').hidden = !!instance.error;
+  const solved = $('result').dataset.tone === 'success' && !!$('result').textContent;
+  document.body.dataset.phase = solved ? 'solved' : 'running';
+  $('verify').hidden = !!instance.error || solved;
   $('probe').hidden = !!instance.error;
   if (instance.error) {
     message('state', 'Setup failed', 'error');
@@ -265,7 +286,7 @@ function render(status) {
     message('notice', instance.error, 'error');
     return;
   }
-  message('state', stage ? 'Rebuilding' : 'Running', 'live');
+  message('state', stage ? 'Rebuilding' : solved ? 'Solved' : 'Running', 'live');
   if (!active) {
     active = instance.rpc;
     $('formats').onclick = event => {
@@ -278,14 +299,14 @@ function render(status) {
     };
     $('probe').onclick = () => probe(instance);
     const endpoint = location.origin + instance.rpc;
-    field('fields', 'RPC URL', endpoint);
-    if (instance.chainId != null) field('fields', 'Chain ID', String(instance.chainId));
-    field('fields', 'Player address', instance.player.address);
-    field('fields', 'Test key', instance.player.key, true);
+    field('fields', 'RPC URL', endpoint, 'link');
+    if (instance.chainId != null) field('fields', 'Chain ID', String(instance.chainId), 'hash');
+    field('fields', 'Player address', instance.player.address, 'wallet');
+    field('fields', 'Test key', instance.player.key, 'key');
     const target = {evm: 'Target contract', sui: 'Target package', aptos: 'Target package',
       cosmos: 'Target contract', near: 'Target contract', ton: 'Target contract', starknet: 'Target address',
       polkadot: 'Target contract', solana: 'Target program'};
-    field('fields', target[chain] || 'Target account', instance.target);
+    field('fields', target[chain] || 'Target account', instance.target, 'cube');
     for (const [key, value] of Object.entries(instance.published || {})) field('fields', key, value);
     message('hint', hint);
     if (example) field('example', 'Foundry', example);
@@ -311,6 +332,7 @@ async function refresh() {
     message('state', 'Disconnected', 'error');
     message('notice', 'Cannot reach Chainpit. Check your connection and retry.', 'error');
     if (!active) {
+      $('facts').hidden = true;
       $('start').hidden = $('welcome').hidden = false;
       $('progress').hidden = true;
       message('launch-title', 'Server unavailable');
@@ -363,6 +385,8 @@ async function act(op) {
       if (result.solved) {
         message('result', 'Challenge solved', 'success');
         field('result', 'Flag', result.flag);
+        $('verify').hidden = true;
+        $('result').querySelector('button').focus({preventScroll: true});
       } else message('result', 'Unsolved. Check again after your transaction confirms.', 'warn');
     } else {
       if (op === 'restart' || op === 'stop') {
@@ -393,6 +417,7 @@ for (const op of ['restart', 'stop']) {
   };
 }
 $('start').onclick = () => act('start');
+$('help').onclick = () => $('guide').showModal();
 $('verify').onclick = () => act('verify');
 if (location.protocol === 'file:') {
   message('state', 'Offline');

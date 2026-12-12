@@ -5,13 +5,13 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="color-scheme" content="dark">
   <title>Chainpit</title>
+  <link rel="preload" href="space-grotesk.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="player.css">
   <script defer src="player.js"></script>
   <script defer src="scene.min.js"></script>
 </head>
 <body>
   <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
-    <symbol id="brand" viewBox="0 0 32 32"><path d="M3 9 16 2l13 7-13 7zM3 16l13 7 13-7M3 23l13 7 13-7" stroke-width="3.5"/></symbol>
     <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v9a1 1 0 0 0 1 1h1"/></symbol>
     <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
     <symbol id="flag" viewBox="0 0 24 24"><path d="M5 21V4c5-4 9 4 15 0v10c-6 4-10-4-15 0"/></symbol>
@@ -28,23 +28,37 @@
     <symbol id="braces" viewBox="0 0 24 24"><path d="M9 3Q6 3 6 6v3q0 3-3 3 3 0 3 3v3q0 3 3 3M15 3q3 0 3 3v3q0 3 3 3-3 0-3 3v3q0 3-3 3"/></symbol>
     <symbol id="code" viewBox="0 0 24 24"><path d="m7 7-5 5 5 5M17 7l5 5-5 5M14 4l-4 16"/></symbol>
     <symbol id="book" viewBox="0 0 24 24"><path d="M12 6C9 4 5 4 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></symbol>
+    <symbol id="cube" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7zm0 10 9-5m-9 5L3 7m9 5v10"/></symbol>
+    <symbol id="question" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 4 2c-1 .8-1.5 1-1.5 2.2m0 3h.01"/></symbol>
+    <symbol id="link" viewBox="0 0 24 24"><path d="m10 6 2-2a5.66 5.66 0 0 1 8 8l-3 3a5.65 5.65 0 0 1-8-1M14 18l-2 2a5.66 5.66 0 0 1-8-8l3-3a5.65 5.65 0 0 1 8 1"/></symbol>
+    <symbol id="wallet" viewBox="0 0 24 24"><path d="M5 7h15v13H5q-2 0-2-2V6q0-2 2-2h12v3m4 4h-5a2.5 2.5 0 0 0 0 5h5z"/></symbol>
+    <symbol id="key" viewBox="0 0 24 24"><path d="M9 12a6.6 6.6 0 1 1 4 4l-2 2H8v3H3v-3zm7-4h.1"/></symbol>
+    <symbol id="hash" viewBox="0 0 24 24"><path d="M10 3 6 21M18 3l-4 18M4 9h17M3 15h17"/></symbol>
+    <symbol id="eth" viewBox="0 0 20 32" stroke="none" fill="currentColor"><path d="M10 0v22L0 16zm0 24v8L0 18z"/><path opacity=".58" d="M10 0v22l10-6zm0 24v8l10-14z"/></symbol>
+    <symbol id="logo" viewBox="0 0 36 36" stroke="none">
+      <path fill="#d6c9ff" d="M18 1 35 10 18 19 1 10Z"/>
+      <path fill="#a78aff" d="m1 14 17 9 17-9v5l-17 9-17-9Z"/>
+      <path fill="#7851ff" d="m1 23 17 9 17-9v4l-17 9-17-9Z"/>
+    </symbol>
   </svg>
   <header><nav>
-    <strong><svg><use href="#brand"/></svg>Chainpit</strong>
+    <strong><svg><use href="#logo"/></svg>Chainpit</strong>
     <span id="environment">TCP1P / CTF</span>
+    <button id="help" aria-haspopup="dialog"><svg><use href="#question"/></svg>How to play</button>
     <button id="motion" aria-label="Pause animation" title="Pause animation" hidden><svg><use href="#pause"/></svg></button>
   </nav></header>
   <main>
     <section class="hero">
       <div class="art" aria-hidden="true"><canvas id="scene"></canvas></div>
       <div class="intro">
-        <div class="meta"><span id="chain">Blockchain</span><span id="state">Connecting</span></div>
+        <div class="meta"><span class="network"><svg><use id="network-symbol" href="#cube"/></svg><span id="chain">Blockchain</span></span><span id="state">Connecting</span></div>
         <h1 id="title">Challenge workspace</h1>
         <p id="objective"></p>
         <div id="welcome">
           <h2 id="launch-title" role="status">Private blockchain</h2>
           <p id="launch-help">Connecting to the challenge server…</p>
           <button class="primary" id="start" hidden>Launch instance →</button>
+          <div id="facts" hidden><span><svg><use href="#clock"/></svg><span id="duration"></span></span><span><svg><use href="#lock"/></svg>Private instance</span></div>
           <progress id="progress" max="5" hidden aria-label="Launch progress"></progress>
           <noscript>Enable JavaScript to launch a challenge.</noscript>
         </div>
@@ -52,9 +66,9 @@
     </section>
     <p id="notice" role="status"></p>
     <ol class="steps">
-      <li><h2><svg><use href="#brand"/></svg>Launch</h2><p>Start a private chain with a funded test account.</p></li>
-      <li><h2><svg><use href="#terminal"/></svg>Connect</h2><p>Copy your RPC URL and sign transactions with your test key.</p></li>
-      <li><h2><svg><use href="#flag"/></svg>Claim the flag</h2><p>Complete the objective, then check your solution here.</p></li>
+      <li><div><svg><use href="#cube"/></svg><span>01</span></div><h2>Launch your chain</h2><p>Get a fresh network and a funded account just for you.</p></li>
+      <li><div><svg><use href="#terminal"/></svg><span>02</span></div><h2>Connect your tools</h2><p>Copy your RPC URL and use your test key to sign transactions.</p></li>
+      <li><div><svg><use href="#flag"/></svg><span>03</span></div><h2>Claim the flag</h2><p>Meet the objective and check completion before time runs out.</p></li>
     </ol>
     <div class="workspace" id="workspace" hidden>
       <section class="panel connection">
@@ -72,13 +86,17 @@
           </div>
         </div>
         <div id="fields"></div>
-        <small><svg><use href="#lock"/></svg>Keep your endpoint and test key private.</small>
+        <div class="probe-line"><button id="probe"><svg><use href="#pulse"/></svg>Test connection</button>
+          <p id="probe-result" role="status"></p>
+          <small><svg><use href="#lock"/></svg>Keep your endpoint and test key private.</small>
+        </div>
       </section>
       <aside>
         <section class="panel controls">
-          <h2><svg><use href="#clock"/></svg>Time remaining</h2>
-          <time id="remaining"></time>
-          <progress id="lifetime" aria-label="Time remaining"></progress>
+          <div class="timer">
+            <div class="dial" aria-hidden="true"><svg viewBox="0 0 60 60"><circle cx="30" cy="30" r="26"/><circle id="lifetime" cx="30" cy="30" r="26" pathLength="100"/></svg><svg><use href="#clock"/></svg></div>
+            <div><h2>Time remaining</h2><time id="remaining"></time></div>
+          </div>
           <button class="primary" id="verify"><svg><use href="#flag"/></svg>Check completion</button>
           <div id="result" role="status"></div>
           <div class="manage">
@@ -87,16 +105,14 @@
           </div>
         </section>
         <section class="panel guide">
-          <h2><svg><use href="#book"/></svg>Getting started</h2>
+          <h2><svg><use href="#book"/></svg>Quick start</h2>
           <p id="hint"></p>
           <div id="example"></div>
-          <button id="probe"><svg><use href="#pulse"/></svg>Test connection</button>
-          <p id="probe-result" role="status"></p>
         </section>
       </aside>
     </div>
     <div id="toast" role="status"></div>
-    <footer>Chainpit by TCP1P <span>Local simulation · Test funds only</span></footer>
+    <footer><span>Built by <b>TCP1P</b></span><span>Local simulation · Test funds only</span></footer>
   </main>
   <dialog aria-labelledby="confirm-title">
     <form method="dialog">
@@ -111,6 +127,20 @@
       <p>Clipboard access is unavailable. Copy the selected text before closing.</p>
       <textarea readonly spellcheck="false" aria-label="Connection details"></textarea>
       <div><button>Close</button></div>
+    </form>
+  </dialog>
+  <dialog id="guide" aria-labelledby="guide-title">
+    <form method="dialog">
+      <h2 id="guide-title" tabindex="-1" autofocus><svg><use href="#book"/></svg>How to play</h2>
+      <h3>1. Start a private session</h3>
+      <p>Launch your chain. Refreshing this tab restores your session.</p>
+      <h3>2. Connect your tools</h3>
+      <p id="guide-network"></p>
+      <code id="guide-command" hidden></code>
+      <p>Tap a row to copy it. To copy the test key, use its button or select <b>Include test key</b> under <b>Copy as</b>.</p>
+      <h3>3. Check your solution</h3>
+      <p>Choose <b>Check completion</b> after your transaction confirms. Copy the flag before expiry, restart or stop.</p>
+      <div><button class="primary">Got it</button></div>
     </form>
   </dialog>
 </body>

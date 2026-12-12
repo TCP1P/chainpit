@@ -45,6 +45,8 @@ Chromium checked dotenv, Bash, JSON and Python exports at 320, 375 and 1360 px
 with sample data. Coverage includes one-copy key consent, clipboard denial,
 timed dismissal of revealed keys and offscreen pause/resume. The packaged
 adapter suite checks JSON exports against the live player and target.
+The EVM browser suite also checks help dialog focus, row copying,
+explicit test-key copying and the solved view's flag button.
 
 ## EVM restart rehearsal · 2026-12-12
 

@@ -42,3 +42,6 @@ Edit `web/scene.js`, run `npm ci --prefix web` then `npm run --prefix web build`
 and commit `web/scene.min.js` with the source. Only rebuilding the Three.js
 scene needs Node. The embedded canvas pauses offscreen, in hidden tabs and
 on request. Reduced motion starts with a still frame.
+
+The Latin variable font comes from `@fontsource-variable/space-grotesk@5.3.1`.
+Keep its [OFL license](../web/space-grotesk-OFL.txt) alongside the font.

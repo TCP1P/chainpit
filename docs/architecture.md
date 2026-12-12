@@ -17,6 +17,7 @@ Requests lock only the selected node after lookup. No database is required.
 |---|---|
 | GET / | Browser client |
 | GET /player.css, /player.js, /scene.min.js | Embedded player UI and optional animation |
+| GET /space-grotesk.woff2, /space-grotesk-OFL.txt | Local typeface and its license |
 | GET /health | Service readiness |
 | GET /api/status | Session, proof challenge and current instance |
 | POST /api/start | Submit a proof nonce and launch |
@@ -40,5 +41,11 @@ sessions after another tab stops the instance or the service restarts.
 and `TARGET` for dotenv, Bash, JSON or Python. Extra fields are serialized
 as `PUBLISHED_JSON`. The player must opt in to `PLAYER_KEY` for each copy.
 The clipboard fallback selects the text locally and clears it on dismissal.
+
+**How to play** shows network-specific instructions without leaving the
+session. Tapping a connection row copies its value, except for the masked
+test key which has a dedicated button. A successful completion check replaces
+the check button with the flag and a copy action. Reloading clears the
+displayed flag. Check completion again to retrieve it while the session lasts.
 
 See [chain limits](chains.md) and [trust boundaries](security.md).

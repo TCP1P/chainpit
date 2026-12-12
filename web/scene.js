@@ -78,37 +78,11 @@ function square(r, y) {
   return [project(-r, y, -r), project(r, y, -r), project(r, y, r), project(-r, y, r)];
 }
 
-function slab(y, r, depth, accent, glass = false) {
-  const top = square(r, y);
-  const base = square(r, y - depth);
-  const edge = glass ? '#e3dcff' : '#a395ff';
-  if (glass) path([...base, base[0]], accent, 1);
-  for (const i of [1, 2]) {
-    const j = i + 1;
-    const face = [top[i], top[j], base[j], base[i]];
-    const fill = glass
-      ? gradient(top[i], top[j], '#c4cbff99', '#4933fc77', accent + 'bb', '#dbd8ffcc')
-      : gradient(top[i], top[j], '#1e1a4e', '#47329d', '#262063', '#8877ef');
-    path(face, edge, 1, fill);
-  }
-  path(top, edge, 1.4, gradient(top[0], top[2], glass ? '#f4ecffed' : '#312568',
-    glass ? '#9376ff9c' : '#6448cb', glass ? '#6645ff6b' : '#241c50'));
-  const inner = square(r - 5, y);
-  path([...inner, inner[0]], '#ffffff62', .8);
-  for (let k = -2; k <= 2; k++) {
-    const x = k * (r - 5) / 3;
-    path([project(x, y, 5 - r), project(x, y, r - 5)], '#dedbff38', .8);
-    path([project(5 - r, y, x), project(r - 5, y, x)], '#dedbff38', .8);
-  }
-  path(top.slice(1), '#eeeaff', 1.3);
-  light(top[2], 1.9, accent);
-}
-
 function orbit(t, front, accent) {
   // Split each orbit at the camera plane so the stack occludes the far arc.
-  for (const [r, tilt, speed] of [[196, .35, .34], [211, -.39, -.26]]) {
+  for (const [r, tilt, speed] of [[180, .32, .34], [219, -.35, -.26]]) {
     const angle = front ? 0 : Math.PI;
-    const at = a => [r * cos(a), r * (.32 * sin(a) + tilt * cos(a))];
+    const at = a => [r * cos(a), -27 + r * (.25 * sin(a) + tilt * cos(a))];
     const arc = [];
     for (let i = 0; i <= 60; i++) arc.push(at(angle + Math.PI * i / 60));
     path(arc, front ? '#bfb0ff61' : '#a48fff41', .9);
@@ -123,58 +97,121 @@ function orbit(t, front, accent) {
   }
 }
 
+// Layered metal and glass pedestal with inset rails on its two visible faces.
+function deck(y, r, thickness, accent) {
+  const top = square(r, y);
+  const base = square(r, y - thickness);
+  for (const i of [1, 2]) {
+    const j = i + 1;
+    const panel = gradient(top[i], top[j], '#7e72cc', '#232044', '#0d0c24', '#342577', '#9585f8');
+    path([top[i], top[j], base[j], base[i]], '#7562c7', .8, panel);
+    const rail = square(r, y - thickness * .7);
+    path([rail[i], rail[j]], gradient(rail[i], rail[j], accent, '#9474ff33', '#e2d9ff'), 1.7);
+  }
+  path(top, '#c0b1ff', 1.3, gradient(top[3], top[1], '#7a65e3', '#2c2261', '#100e36', '#4b389a'));
+  const lip = square(r - 5, y);
+  path(lip, '#9e82ff', .8, gradient(lip[0], lip[2], '#201948', '#382681', '#131138'));
+  light(top[2], 1.7, accent);
+}
+
+function platform(t, accent) {
+  deck(-105, 101, 12, accent);
+  deck(-84, 97, 11, accent);
+  deck(-66, 92, 9, accent);
+  for (const r of [47, 55, 76]) {
+    const rail = square(r, -66);
+    path([...rail, rail[0]], '#948aff6e', 1);
+  }
+  for (const [r, scale] of [[54, .84], [68, .4], [83, .68]]) {
+    const points = [];
+    for (let i = 0; i <= 64; i++) {
+      const a = i * tau / 64 + t * scale;
+      points.push(project(r * cos(a), -65, r * sin(a)));
+    }
+    ctx.setLineDash(r === 68 ? [1, 5] : []);
+    path(points, r === 68 ? '#dddafa' : '#b9abffab', r === 68 ? 2.8 : 1);
+    light(points[0], 1.9, accent);
+  }
+  ctx.setLineDash([]);
+  ctx.save();
+  ctx.translate(0, 60);
+  ctx.scale(1, .34);
+  glow([0, 0], 110, accent + 'ce');
+  glow([0, 0], 48, '#f2fcff');
+  ctx.restore();
+}
+
+// The facets stay in painter's order as the camera moves. On EVM the
+// lower pyramid floats clear of the crown to form the Ethereum silhouette.
+function crystal(t, accent) {
+  const gap = document.body.dataset.chain === 'evm' ? 12 : 0;
+  const y = 47 + 6 * sin(1.5 * t);
+  const tip = project(0, y + 115, 0);
+  const foot = project(0, y - 84 - gap, 0);
+  const [back, right, front, left] = square(50, y);
+  const [, lowRight, lowFront, lowLeft] = square(50, y - gap);
+  const white = '#f4f2ff';
+  const edge = '#d5cdff';
+  const dark = '#352399';
+  const lilac = '#a183ff';
+  const teal = '#74efff';
+  glow([0, -43], 126, accent + '7a');
+  path([foot, lowRight, lowFront], edge, 1, gradient(lowRight, foot, '#4c32d9', dark, teal));
+  path([foot, lowFront, lowLeft], edge, 1.1, gradient(lowLeft, foot, white, lilac, accent));
+  path([tip, right, front], edge, 1.2, gradient(tip, right, white, accent, '#6036f1', dark));
+  path([tip, front, left], edge, 1.2, gradient(tip, left, '#ffffff', '#c1afff', accent, teal));
+  path([left, back, front], '#ffffff77', .8, '#622af399');
+  path([back, right, front], '#ffffff66', .8, '#21146899');
+  const inner = project(0, y + 18, 0);
+  path([tip, inner, left], '#ffffff5e', .7, '#ffffff19');
+  path([tip, right, inner], '#fffaff54', .7, '#321ae22a');
+  path([tip, front], gradient(tip, front, white, '#ffffff6b', teal), 1.7);
+  path([lowLeft, lowFront, lowRight], white, 1.4);
+  light(front, 2.5, accent);
+  light(tip, 2.6, accent);
+}
+
+const hero = canvas.closest('.hero');
+let aim = 0, turn = 0;
+hero.addEventListener('pointermove', e => {
+  aim = e.clientX / innerWidth - .5;
+});
+hero.addEventListener('pointerleave', () => { aim = 0; });
+
 function draw(t) {
   const phase = document.body.dataset.phase;
   const accent = phase === 'solved' ? '#50ffca' : '#9d81ff';
-  const azimuth = .74 + .18 * sin(.37 * t);
-  camera.position.set(700 * sin(azimuth), 310 + 25 * sin(.51 * t), 700 * cos(azimuth));
+  if (!paused) turn += (aim - turn) * .09;
+  const azimuth = .77 + .19 * sin(.52 * t) + turn * .56;
+  camera.position.set(700 * sin(azimuth), 252 + 19 * sin(.51 * t), 700 * cos(azimuth));
   camera.lookAt(0, 0, 0);
   camera.updateMatrixWorld();
   ctx.clearRect(-600, -400, 1200, 800);
-  glow([0, 4], 193, '#6745ff52');
-  for (let i = 1; i < 86; i++) {
-    const x = 230 * sin(i * i * 43.32);
+  glow([0, 0], 186, '#6745ff50');
+  for (let i = 1; i < 100; i++) {
+    const x = 227 * sin(i * i * 43.32);
     const y = (i * 71.17 + 340 - t * (2 + i % 5) % 340) % 340 - 170;
     ctx.fillStyle = 'rgba(186,173,255,' + (.36 + .28 * sin(i + t)) + ')';
-    ctx.fillRect(x, y, 1.7, 1.7);
+    ctx.fillRect(x, y, 1.6, 1.6);
   }
   orbit(t, false, accent);
-  const lift = sin(t * 1.6) * 5;
-  for (const r of [111, 125, 140]) {
-    const ring = square(r, -101);
-    path([...ring, ring[0]], '#948aff40', 1);
+  platform(t, accent);
+  for (let i = 1; i <= 42; i++) {
+    const angle = i * 9.7;
+    const radius = 32 + (i % 5) * 12;
+    const height = (t * (18 + i % 13) + i * 13) % 164;
+    const [x, y] = project(radius * cos(angle), height - 65, radius * sin(angle));
+    ctx.fillStyle = 'rgba(187,171,255,' + (.8 - height / 205) + ')';
+    ctx.fillRect(x, y, 1, 1 + i % 5);
   }
-  slab(-87, 97, 13, accent);
-  ctx.save();
-  ctx.scale(1, .49);
-  glow([0, 152], 152, accent + 'c0');
-  ctx.restore();
-  slab(-60 + lift * .4, 88, 8, accent);
-  const bottom = -27 + lift;
-  const top = 104 + lift;
-  const anchors = square(75, bottom);
-  const lid = square(75, top);
-  ctx.setLineDash([3, 5]);
-  for (let i = 0; i < 4; i++) path([anchors[i], lid[i]], '#c6caff9c', 1);
-  ctx.setLineDash([]);
-  slab(bottom, 78, 9, accent, true);
-  glow([0, -27], 105, accent + 'bb');
-  const core = 35 + lift + sin(t * 2) * 4;
-  slab(core + 24, 25, 50, accent, true);
-  glow(project(0, core, 0), 42, '#ddf6fff5');
-  slab(top, 78, 12, accent, true);
-  for (let i = 0; i < 4; i++) {
-    const f = (t * .45 + i * .37) % 1;
-    const p = anchors[i].map((v, axis) => v + f * (lid[i][axis] - v));
-    light(p, 1.8, accent);
-  }
+  crystal(t, accent);
   orbit(t, true, accent);
 }
 
 const toggle = document.getElementById('motion');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 let paused = reduced.matches;
-let visible = false;
+let visible = true;
 let frame, previous, time = 0;
 
 function animate(now) {
@@ -204,10 +241,12 @@ toggle.onclick = () => { paused = !paused; update(); };
 reduced.onchange = () => { paused = reduced.matches; update(); };
 document.addEventListener('visibilitychange', update);
 new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; update(); }).observe(canvas);
-new ResizeObserver(() => {
+function resize() {
   const ratio = Math.min(devicePixelRatio, 2);
   canvas.width = Math.round(canvas.clientWidth * ratio);
   canvas.height = Math.round(canvas.clientHeight * ratio);
   update();
-}).observe(canvas);
+}
+resize();
+new ResizeObserver(resize).observe(canvas);
 new MutationObserver(update).observe(document.body, {attributeFilter: ['data-phase']});

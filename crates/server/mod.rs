@@ -514,6 +514,19 @@ pub async fn run(p: Project, port: u16, options: Options) -> Result<()> {
                 )
             }),
         )
+        .route(
+            "/space-grotesk.woff2",
+            get(|| async {
+                (
+                    [(header::CONTENT_TYPE, "font/woff2")],
+                    include_bytes!("../../web/space-grotesk.woff2").as_slice(),
+                )
+            }),
+        )
+        .route(
+            "/space-grotesk-OFL.txt",
+            get(|| async { include_str!("../../web/space-grotesk-OFL.txt") }),
+        )
         .route("/health", get(|| async { "ready" }))
         .route("/api/status", get(status))
         .route("/api/{op}", post(action))

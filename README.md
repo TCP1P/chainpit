@@ -1,34 +1,142 @@
-# Chainpit
+![Chainpit by TCP1P — Blockchain CTF infrastructure](docs/assets/chainpit.svg)
 
-Build, test and host blockchain CTF challenges. This is TCP1P's Rust successor to
-[Blockchain Infra v1](https://github.com/TCP1P/TCP1P-CTF-Blockchain-Infra).
+<p align="center">
+  <strong>Write one challenge. Give every player a private blockchain.</strong>
+</p>
 
-## Try the Ethereum example
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#player-view">Preview</a> ·
+  <a href="#build-your-own">Authoring</a> ·
+  <a href="#choose-a-chain">Chains</a> ·
+  <a href="#run-an-event">Deploy</a>
+</p>
 
-Install Rust with rustup, Python 3.11–3.13 and [Foundry](https://getfoundry.sh/).
-From this checkout, with your Python environment active, run
+Chainpit runs blockchain capture-the-flag challenges from a single Docker Compose
+service. Keep your contracts, toolchain and tests. The Rust server starts a local
+simulator for each player, checks the win condition and cleans up when time runs out.
+
+## Quick start
+
+Try the Ethereum practice challenge with [Rust](https://rustup.rs/), Python 3.11–3.13
+and [Foundry](https://getfoundry.sh/). From a clone of this repository, activate a
+Python virtual environment and install the CLI and SDK once.
 
 ```sh
 cargo install --path crates/cli --locked
 python -m pip install -e "./python[evm,test]"
+```
+
+Create a working Foundry project and start it locally.
+
+```sh
 chainpit new hello-world --chain evm
 cd hello-world
 chainpit run
 ```
 
-Open [localhost:8080](http://localhost:8080). The example is a practice contract.
-Call `finish()` from the test account and click **Check completion**.
-Foundry may download Solidity 0.8.28 during the first build.
+Open **[localhost:8080](http://localhost:8080)** and click **Launch instance**.
+Foundry may download Solidity 0.8.28 on the first build.
 
-Run `chainpit test` from another terminal. Edit `src/Challenge.sol` and
-`tests/test_challenge.py` together. Use `chainpit run --watch` while iterating.
+> **Already have a project?** Run `chainpit init --dry-run` in its root to preview
+> additions. Run `chainpit init` to add the missing files and keep your existing code.
+> [See a Foundry import](docs/challenges.md#import-a-foundry-counter).
 
-## Guides
+## Player view
 
-- [Create or migrate a challenge](docs/challenges.md) · [v1 migration](docs/migration.md)
-- [Configuration](docs/configuration.md) · [Python SDK](docs/sdk.md) · [Debugging](docs/debugging.md)
-- [Chain support](docs/chains.md) · [Testing](docs/testing.md) · [Deployment](docs/deployment.md)
-- [Architecture](docs/architecture.md) · [Development](docs/development.md) · [Security](docs/security.md)
-- [Release process](docs/release.md) · [Open work and verification](docs/acceptance.md)
+The browser handles proof of work and restores the session on refresh. Players
+can copy their connection details, check the timer and restart with fresh state.
 
-The guides in `docs/` are the source of truth. Build local images until a release is published.
+![Running Ethereum example with a private RPC endpoint, masked test key, countdown and completion button. All connection details are illustrative.](docs/assets/player.png)
+
+In the practice challenge, call `finish()` on the **Target contract** from the
+funded test account. Select **Check completion** to claim the practice flag.
+
+## Build your own
+
+Edit [Challenge.sol](templates/evm/src/Challenge.sol) to change the task and
+[Setup.sol](templates/evm/src/Setup.sol) to define what counts as solved.
+Run `chainpit run --watch` while editing. A failed build leaves your last
+working instance available.
+
+The [generated pytest suite](templates/evm/tests/test_challenge.py) plays through
+the challenge as a player. Replace the sample move with your intended solution.
+
+```python
+def test_completion(challenge):
+    setup = challenge.contract("Setup")
+    challenge.transact(setup.functions.finish())
+    assert challenge.is_solved()
+```
+
+| What you want to do | Run in the project |
+| --- | --- |
+| Check deployment and initial state | `chainpit check` |
+| Run the completion test in isolation | `chainpit test -k completion` |
+| Inspect accounts and contracts in Python | `chainpit shell` |
+| Measure resource use at different player counts | `chainpit bench --json` |
+| Validate and package for [Docker Compose](docs/deployment.md) | `chainpit build --release` |
+
+<details>
+<summary><strong>Customize the chain and fund an extra account</strong></summary>
+
+Start with two fields in <code>chainpit.toml</code>. Add settings only when your challenge needs them.
+
+```toml
+name = "Hello World"
+chain = "evm"
+```
+
+Replace the sample <code>deploy.py</code> to fund Alice with test ether and
+show her address in the player's connection details.
+
+```python
+from chainpit import Context
+
+
+def deploy(ctx: Context):
+    alice = ctx.account("alice", balance="100 ether")
+    ctx.publish("Alice", alice.address)
+    return ctx.deploy("Setup")
+```
+
+[Network settings and fixtures](docs/configuration.md) · [Python SDK](docs/sdk.md) · [Debugging](docs/debugging.md)
+
+</details>
+
+## Choose a chain
+
+**Ethereum is the primary target.** The other nine adapters are experimental.
+Each template uses a local simulator. [Compare toolchains and simulation limits](docs/chains.md).
+
+| Starter project | Local simulator |
+| --- | --- |
+| [Ethereum](templates/evm) | Anvil |
+| [Aptos](templates/aptos) | Aptos Local Testnet |
+| [Bitcoin](templates/bitcoin) | Bitcoin Core regtest |
+| [Cosmos](templates/cosmos) | wasmd |
+| [NEAR](templates/near) | NEAR Sandbox |
+| [Polkadot](templates/polkadot) | Substrate Contracts Node |
+| [Solana](templates/solana) | Surfpool |
+| [Starknet](templates/starknet) | Starknet Devnet |
+| [Sui](templates/sui) | Sui Localnet |
+| [TON](templates/ton) | TON Sandbox |
+
+## Run an event
+
+Use one service per challenge. Set a time limit and a player cap in
+[configuration](docs/configuration.md). The default session lasts 30 minutes.
+The launcher keeps sessions in memory and starts simulators on demand.
+
+In the [local benchmark](docs/deployment.md#sizing), the EVM service used **10 MiB**
+at rest and **112 MiB** with five idle players. Measure your own contracts before
+choosing a cap. Memory use varies considerably across chains.
+
+[Build a local image and deploy](docs/deployment.md) · [Review the security model](docs/security.md) · [Check verification coverage](docs/acceptance.md)
+
+---
+
+Chainpit succeeds [TCP1P Blockchain Infra](https://github.com/TCP1P/TCP1P-CTF-Blockchain-Infra).
+The [docs](docs) are the source of truth.
+
+[Migration](docs/migration.md) · [Testing](docs/testing.md) · [Architecture](docs/architecture.md) · [Development](docs/development.md) · [CI](https://github.com/TCP1P/chainpit/actions/workflows/ci.yml) · [Releases](docs/release.md)

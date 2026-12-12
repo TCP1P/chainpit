@@ -57,6 +57,7 @@ jobs:
           tar -czf "$archive" -C target/release "chainpit$ext"
           wheel=(dist/*.whl)
           python -m pip install "${wheel[0]}[evm,test]"
+          checkout=$PWD
           sandbox=$(mktemp -d)
           tar -xzf "$archive" -C "$sandbox"
           cd "$sandbox"
@@ -68,6 +69,7 @@ jobs:
           python -m pytest -q
           chainpit build --release --export ../bundle
           test ! -e ../bundle/tests
+          python "$checkout/tests/import_counter.py"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: cli-${{ matrix.os }}

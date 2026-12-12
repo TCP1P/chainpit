@@ -1,25 +1,23 @@
 # Chainpit acceptance
 
-Keep each row open until the named evidence covers its full scope. A generated
-project, a simulator smoke test and a published supported adapter are separate milestones.
+The [hosted run for 1a5db63](https://github.com/TCP1P/chainpit/actions/runs/48960859751)
+passed all 15 jobs. Consult the [draft checks](https://github.com/TCP1P/chainpit/pull/1/checks)
+for later revisions. The matrix uses disposable practice challenges.
 
-| Plan | Evidence in the checkout | Still to demonstrate |
+| Plan | Evidence | Scope |
 |---|---|---|
-| 1–2 · Author experience | All ten edited sample imports passed init, release checks and Compose. Native Forge Counter retained both original tests and passed two-player Compose with a Python verifier | Broader third-party workspace layouts |
-| 3 · Configuration | Editor schema, exact allocations across ten engines, custom builds, ordered hooks, verifier tests and Solana snapshots | More fixture formats, execution versions and diagnostics |
-| 4 · SDK | Python bridge, native balances, signed deployments or payments across ten engines, async verification | Broader native clients, typed helpers, installed package compatibility |
-| 5–6 · CLI and debugging | All 16 commands expose global flags. JSON startup, config discovery, local shell, reset, deployment receipts and watch tested | Broader failure diagnostics and recovery |
-| 7 · Testing | Anvil snapshot isolation, fresh nodes, release completion gate | Check snapshot support and release regressions on other engines |
-| 8 · Engines | [Engine matrix](chains.md), nine offline contract or program deployments and a Bitcoin payment with a required memo | Repeat on hosted CI |
-| 9 · Player interface | Chromium at 1280×720 and 375×812 passed connection, restore, signed completion, flag and stop for all ten engines. EVM also passed restart, offline retry, capacity and expiry | Run browser tests across CI matrix |
-| 9 · Integrity | All ten samples passed signed completion with a second unsolved player, independent stop, replacement, capacity and expiry | Repeat under event load |
-| 10 · Resources | [Measured all ten engines](deployment.md) at 0/1/5 including per-process CPU, memory, disk, startup, cleanup and image sizes | Repeat on the event host with player traffic |
-| 11 · Maintenance | Windows just ci passed 10 Rust, 10 SDK, 38 author and 4 publication checks. Fresh copy passed just setup and just test-chain evm. Incremental build took 1.19 s | Repeat shared checks on clean Linux and macOS hosts |
-| 12 · Delivery | Workflow lint, local Windows and Linux x64 binaries, offline wheel installation, ten generated projects and EVM suite. EVM runtime archive restored with matching ID | Hosted CI matrix, macOS installation, GitHub release, GHCR images and PyPI package |
-| 13–14 · Release | Signed player transactions and flag checks against all ten Compose deployments. Extracted Windows CLI passed the two-player EVM release flow and offline TON tests | Repeat new and existing author journeys with released artifacts on clean hosts |
+| 1–2 · Authoring | Ten generated projects and ten edited imports passed init, release and Compose. Native Forge Counter retained its tests and passed two-player Compose. | Preview additions with `init --dry-run`. Multiple cdylibs need explicit build settings. |
+| 3 · Configuration | Schema, exact allocations, custom builds, ordered hooks, nested settings and verifier tests | Offline engine fixtures cover Anvil and Surfpool. See [configuration](configuration.md). |
+| 4 · SDK | Native balances, signed deployments or payments and async verification. Windows EVM wheel tests passed on Python 3.11–3.13. | [SDK](sdk.md) lists native clients and RPC fallbacks. |
+| 5–6 · CLI | All 16 commands expose global flags. Tests cover config discovery, a failed constructor, decoded custom revert, retained shell and receipts, reset and watch recovery. | Decode requires a matching ABI and revert data. |
+| 7 · Testing | All ten engines rejected release with a test that left the instance unsolved. | Automining Anvil restores snapshots. Other modes start fresh nodes. |
+| 8 · Engines | Nine offline deployments and one Bitcoin payment with a required memo | Non-EVM adapters remain [experimental](chains.md). |
+| 9 · Player | Chromium passed connection, restoration, signed completion, flag and stop at 1280×720 and 375×812 for all ten chains. EVM also passed retry, capacity and expiry. | Verify event-specific objectives and completion conditions separately. |
+| 9 · Isolation | Ten two-player runs covered independent state, stop, replacement and expiry. Five concurrent EVM players completed through one Compose service. | Repeat under the event's expected traffic. |
+| 10 · Resources | [Local measurements](deployment.md) cover all ten engines at 0/1/5, process CPU, memory, temporary disk, startup, cleanup and image size. | Size the event host with its actual contracts. |
+| 11 · Maintenance | Windows just ci and hosted Linux validation passed. A clean copy passed setup and the EVM template. | See [development](development.md) for reproduction. |
+| 12–14 · Delivery | Hosted Windows, Linux and macOS archive and wheel checks passed. Local runtime restore matched the original image ID. | No GitHub release, GHCR upload or PyPI publication. [Release](release.md) requires separate approval. |
 
-On 2026-12-12 all ten Docker runs passed against one [source snapshot](benchmarks.json).
-Its 127 build and test inputs match commit `84fe330` after normalizing
-Windows line endings in tests/lifecycle.py. Bitcoin timed out during one
-fixture startup and passed a full rerun with unchanged settings.
-Release publication requires a separate approved tag.
+The [benchmark snapshot](benchmarks.json) matches commit `84fe330` after
+normalizing Windows line endings in tests/lifecycle.py. Bitcoin timed out
+during one fixture startup and passed a full rerun with unchanged settings.

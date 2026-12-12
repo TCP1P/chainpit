@@ -16,7 +16,8 @@ one wheel. The distribution check installs it offline in a fresh virtual
 environment and generates all ten projects outside the checkout.
 
 For code changes, PR checks build the wheel and CLI archives on hosted
-runners and run the generated EVM project from each unpacked archive.
+runners and exercise a new EVM project and the [Counter import](challenges.md#import-a-foundry-counter)
+from each unpacked archive. The import executes the guide's Python examples.
 The shared distribution workflow has read-only repository access.
 
 Before publishing, configure the repository's GHCR package access and the

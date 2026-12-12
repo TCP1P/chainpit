@@ -1,0 +1,39 @@
+[package]
+name = "chainpit"
+version = "2.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+anyhow = "1"
+axum = "0.8"
+clap = { version = "4", features = ["derive"], optional = true }
+hex = "0.4"
+rand = "0.8"
+reqwest = { version = "0.12", default-features = false, features = ["json"] }
+schemars = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+sha3 = "0.10"
+strsim = "0.11"
+sysinfo = { version = "0.31", default-features = false, features = ["system"], optional = true }
+tempfile = "3"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "process", "signal", "net", "time", "sync", "io-util"] }
+toml = "0.9"
+tracing = "0.1"
+tracing-subscriber = "0.3"
+
+[features]
+default = ["dev"]
+dev = ["dep:clap", "dep:sysinfo"]
+evm = []
+solana = []
+starknet = []
+bitcoin = []
+sui = []
+aptos = []
+ton = []
+cosmos = []
+polkadot = []
+near = []

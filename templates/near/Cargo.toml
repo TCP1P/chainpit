@@ -1,0 +1,21 @@
+[package]
+name = "challenge"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.86"
+publish = false
+
+[workspace]
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+near-sdk = "=5.17.2"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

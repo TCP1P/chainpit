@@ -1,0 +1,42 @@
+# Debugging
+
+```sh
+chainpit doctor
+chainpit config
+chainpit check
+chainpit debug
+```
+
+Use a second terminal in the project with the same Python environment.
+
+For automation, `chainpit run --port 0 --json` selects a free port and
+prints a startup record with the URL, chain and status. Read the first
+line while the server is running. Use `chainpit stop` from the same project.
+
+```sh
+chainpit status
+chainpit logs
+chainpit logs --receipts
+chainpit shell
+```
+
+The shell provides `ctx`, `client` and `player`. For EVM, try
+`ctx.balance("player")` and `ctx.contract("Setup").functions.isSolved().call()`.
+The shell has provisioning privileges. Reset before testing as a player.
+
+Use `chainpit logs --receipts --json` or `ctx.receipts` to inspect the
+current deployment in order. The sample setup helpers record transaction
+IDs with contract, height and gas when available.
+These records are local to the current instance and disappear on reset.
+
+- Missing compiler or simulator → check PATH and [versions](chains.md).
+- Import error → install the extra in your active environment or set CHAINPIT_PYTHON.
+- Deployment failed → follow the Python traceback. Debug keeps the node when a context exists.
+- Slow startup → check engine logs and increase instance.startup_timeout if needed.
+- Verification timeout → time the Python imports and read-only queries. Set instance.verify_timeout for slower hosts.
+- Rebuild failed → watch keeps the last successful deployment.
+
+Use `chainpit reset` for clean state and `chainpit stop` or Ctrl+C to exit.
+Local controls are available only on the development launcher.
+Plain status shows public addresses. Treat JSON status and reset output as
+private because they include the player test key and endpoint.

@@ -1,0 +1,151 @@
+name: Release
+on:
+  push:
+    tags: ['v*.*.*']
+permissions:
+  contents: read
+jobs:
+  validate:
+    uses: ./.github/workflows/ci.yml
+  adapters:
+    uses: ./.github/workflows/integration.yml
+  package:
+    needs: validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.13'
+      - run: |
+          python tests/version.py
+          pip install build twine
+          python -m build python --outdir dist
+          twine check dist/*
+          tar -czf chainpit-ton.tar.gz -C crates/adapters/ton package.json package-lock.json server.cjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: python
+          path: dist/*
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ton-bridge
+          path: chainpit-ton.tar.gz
+  binaries:
+    needs: package
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.13'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: python
+          path: dist
+      - run: cargo build --release --locked
+      - uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1
+        with:
+          version: v1.5.1
+      - name: Exercise the shipped CLI archive and wheel outside the checkout
+        shell: bash
+        run: |
+          ext=""
+          if [[ "$RUNNER_OS" == "Windows" ]]; then ext=".exe"; fi
+          python tests/distribution.py "target/release/chainpit$ext" dist
+          archive="chainpit-${GITHUB_REF_NAME#v}-${RUNNER_OS,,}-${RUNNER_ARCH,,}.tar.gz"
+          tar -czf "$archive" -C target/release "chainpit$ext"
+          wheel=(dist/*.whl)
+          python -m pip install "${wheel[0]}[evm,test]"
+          sandbox=$(mktemp -d)
+          tar -xzf "$archive" -C "$sandbox"
+          cd "$sandbox"
+          export PATH="$PWD:$PATH"
+          chainpit new hello-world --chain evm
+          cd hello-world
+          chainpit check
+          python -m pytest -q
+          chainpit build --release --export ../bundle
+          test ! -e ../bundle/tests
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: cli-${{ matrix.os }}
+          path: chainpit-*.tar.gz
+  evidence:
+    needs: adapters
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: measurements-*
+          merge-multiple: true
+          path: reports
+      - run: python tests/revision.py collect reports/*.json > verification.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: verification
+          path: verification.json
+  images:
+    needs: [evidence, binaries]
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+      contents: read
+    strategy:
+      matrix:
+        chain: [evm, solana, bitcoin, starknet, ton, near, cosmos, polkadot, sui, aptos]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: runtime-${{ matrix.chain }}
+          path: candidate
+      - env:
+          TOKEN: ${{ github.token }}
+          CHAIN: ${{ matrix.chain }}
+        run: |
+          tag="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/chainpit-$CHAIN:${GITHUB_REF_NAME#v}"
+          python tests/revision.py restore candidate "$CHAIN" "$tag"
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$tag"
+  pypi:
+    needs: images
+    environment: pypi
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: python
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1
+        with:
+          skip-existing: true
+      - run: python .github/scripts/verify_pypi.py "${GITHUB_REF_NAME#v}"
+  github:
+    needs: pypi
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: '{cli-*,python,ton-bridge,verification}'
+          merge-multiple: true
+          path: release
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd release
+          sha256sum * > SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes ./*

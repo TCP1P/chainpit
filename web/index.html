@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Chainpit</title>
+  <link rel="stylesheet" href="player.css">
+  <script defer src="player.js"></script>
+</head>
+<body>
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="brand" viewBox="0 0 32 32"><path d="M3 9 16 2l13 7-13 7zM3 16l13 7 13-7M3 23l13 7 13-7" stroke-width="3.5"/></symbol>
+    <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="3"/><path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v9a1 1 0 0 0 1 1h1"/></symbol>
+    <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+    <symbol id="flag" viewBox="0 0 24 24"><path d="M5 21V4c5-4 9 4 15 0v10c-6 4-10-4-15 0"/></symbol>
+    <symbol id="terminal" viewBox="0 0 24 24"><path d="m4 6 6 6-6 6m9 0h7"/></symbol>
+    <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></symbol>
+    <symbol id="icon-restart" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 2 8M4 4v6h6"/></symbol>
+    <symbol id="icon-stop" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="3"/></symbol>
+    <symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></symbol>
+  </svg>
+  <header><nav>
+    <strong><svg><use href="#brand"/></svg>Chainpit</strong>
+    <span id="environment">TCP1P / CTF</span>
+  </nav></header>
+  <main>
+    <section class="intro">
+      <div class="meta"><span id="chain">Blockchain</span> <span id="state">Connecting</span></div>
+      <h1 id="title">Challenge workspace</h1>
+      <p id="objective"></p>
+    </section>
+    <section class="launch panel" id="welcome">
+      <div class="art" aria-hidden="true">
+        <svg viewBox="0 0 300 210">
+          <defs>
+            <linearGradient id="ice" x2="1" y2="1"><stop stop-color="#a48aff"/><stop offset="1" stop-color="#5842cc"/></linearGradient>
+            <g id="block"><path d="M54 70 150 22l96 48v13l-96 48-96-48Z" fill="#292353"/>
+            <path d="M54 70 150 22l96 48-96 48Z" fill="url(#ice)"/><path d="M150 118v13M78 58l96 48m-72-60 96 48m-72-60 96 48m0-24-96 48m72-60-96 48m72-60L78 82" opacity=".48"/></g>
+          </defs>
+          <path d="M6 153 150 81l144 72M6 120l144 72 144-72M6 87l144 72 144-72" stroke="#7b69ea" opacity=".5"/>
+          <use href="#block" y="58" opacity=".55"/><use href="#block" y="29" opacity=".82"/><use href="#block"/>
+          <path d="M54 21v43m96-56v14m96 6v36" stroke-dasharray="3 4"/>
+          <circle cx="54" cy="20" r="3"/><circle cx="246" cy="27" r="3"/>
+        </svg>
+      </div>
+      <div class="intro-copy">
+        <h2 id="launch-title">Private blockchain</h2>
+        <p id="launch-help">Connecting to the challenge server…</p>
+        <button class="primary" id="start" hidden>Launch instance <span aria-hidden="true">→</span></button>
+        <progress id="progress" max="5" hidden aria-label="Launch progress"></progress>
+        <noscript>Enable JavaScript to launch a challenge.</noscript>
+      </div>
+    </section>
+    <div class="workspace" id="workspace" hidden>
+      <section class="panel connection">
+        <h2><svg><use href="#terminal"/></svg>Connection details</h2>
+        <div id="fields"></div>
+        <small><svg><use href="#lock"/></svg>Keep your endpoint and test key private.</small>
+      </section>
+      <aside>
+        <section class="panel controls">
+          <h2><svg><use href="#clock"/></svg>Time remaining</h2>
+          <time id="remaining"></time>
+          <progress id="lifetime" aria-label="Time remaining"></progress>
+          <button class="primary" id="verify"><svg><use href="#flag"/></svg>Check completion</button>
+          <div id="result" role="status"></div>
+          <div class="manage">
+            <button id="restart"><svg><use href="#icon-restart"/></svg>Restart</button>
+            <button id="stop"><svg><use href="#icon-stop"/></svg>Stop</button>
+          </div>
+        </section>
+        <section class="panel guide">
+          <h2>Getting started</h2>
+          <p id="hint"></p>
+          <div id="example"></div>
+          <button id="probe">Test connection</button>
+          <p id="probe-result" role="status"></p>
+        </section>
+      </aside>
+    </div>
+    <p id="notice" role="status"></p>
+    <footer>TCP1P <span>Local simulation · Test funds only</span></footer>
+  </main>
+  <dialog aria-labelledby="confirm-title">
+    <form method="dialog">
+      <h2 id="confirm-title"></h2>
+      <p>This permanently discards your current chain state and credentials.</p>
+      <div><button value="cancel" autofocus>Cancel</button><button value="confirm" id="confirm"></button></div>
+    </form>
+  </dialog>
+</body>
+</html>

@@ -1,0 +1,3 @@
+# Build a compact module for the CosmWasm VM in wasmd.
+[target.wasm32-unknown-unknown]
+rustflags = ["-Ctarget-cpu=mvp", "-Ctarget-feature=+sign-ext", "-Clink-arg=--compress-relocations", "-Cstrip=symbols"]

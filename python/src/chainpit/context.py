@@ -1,0 +1,228 @@
+import asyncio
+import json
+import logging
+import runpy
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+from typing import Any
+
+
+@dataclass(frozen=True)
+class Account:
+    address: str
+    key: str = field(repr=False)
+
+
+@dataclass(frozen=True)
+class Receipt:
+    """Confirmed transaction metadata for local inspection."""
+
+    operation: str
+    transaction: str
+    block: int | None = None
+    gas_used: int | None = None
+    contract: str | None = None
+
+
+class Context:
+    """A single development or provisioning instance. Never send this object to players."""
+
+    def __init__(self, state: dict[str, Any]):
+        if state.get("protocol") != 1:
+            raise ValueError("Chainpit protocol mismatch. Install the matching CLI and SDK.")
+        self.state = state
+        self.log = logging.getLogger("chainpit")
+        self.config = state["config"]
+        from .native import Rpc
+
+        self.rpc = Rpc(state["rpc"], state.get("auth"))
+        self.client: Any
+        if self.config["chain"] == "evm":
+            from web3 import Web3
+
+            for entry in [*state["accounts"].values(), *state["contracts"].values()]:
+                entry["address"] = Web3.to_checksum_address(entry["address"])
+            if "target" in state:
+                state["target"] = Web3.to_checksum_address(state["target"])
+        self._accounts = {k: Account(**v) for k, v in state["accounts"].items()}
+        self.player = self._accounts["player"]
+        self.deployer = self._accounts["deployer"]
+        self._contracts: dict[str, Any] = {}
+        if self.config["chain"] == "evm":
+            from web3 import Web3
+
+            self.client = Web3(Web3.HTTPProvider(state["rpc"]))
+            for name, entry in state["contracts"].items():
+                self._contracts[name] = self.client.eth.contract(**entry)
+        elif self.config["chain"] == "solana":
+            from solana.rpc.async_api import AsyncClient
+
+            self.client = AsyncClient(state["rpc"])
+        elif self.config["chain"] == "aptos":
+            from aptos_sdk.async_client import RestClient
+
+            self.client = RestClient(state["rpc"] + "/v1")
+        elif self.config["chain"] == "starknet":
+            from starknet_py.net.full_node_client import FullNodeClient
+
+            self.client = FullNodeClient(node_url=state["rpc"])
+        elif self.config["chain"] == "polkadot":
+            from substrateinterface import SubstrateInterface
+
+            self.client = SubstrateInterface(url=state["rpc"])
+        else:
+            self.client = self.rpc
+
+    @staticmethod
+    def ether(value: int | str) -> int:
+        from web3 import Web3
+
+        return int(Web3.to_wei(value, "ether"))
+
+    def account(self, name: str, balance: str | None = None) -> Account:
+        """Resolve a named account, or provision a new EVM account during setup."""
+        if self.config["chain"] != "evm":
+            if balance is not None or name not in self._accounts:
+                raise ValueError(
+                    f"Set [accounts.{name}] and balance in chainpit.toml before launch"
+                )
+            return self._accounts[name]
+        if name not in self._accounts:
+            wallet = self.client.eth.account.create()
+            account = Account(wallet.address, "0x" + bytes(wallet.key).hex())
+            self.state["accounts"][name] = asdict(account)
+            self._accounts[name] = account
+        account = self._accounts[name]
+        if balance is not None:
+            value, unit = balance.split()
+            amount = self.client.to_wei(value, unit)
+            response = self.client.provider.make_request(
+                "anvil_setBalance", [account.address, hex(amount)]
+            )
+            if "error" in response:
+                raise RuntimeError(response["error"]["message"])
+        return account
+
+    def balance(self, account: str | Account) -> int:
+        """Read the current balance in native base units."""
+        owner = self._accounts[account] if isinstance(account, str) else account
+        if self.config["chain"] == "evm":
+            return int(self.client.eth.get_balance(owner.address))
+        from .native import balance
+
+        return balance(self.state, owner.address)
+
+    def allocation(self, name: str = "player") -> int:
+        """Read the configured starting amount in base units, before deployment."""
+        return int(self.state["allocations"][name])
+
+    @property
+    def target(self) -> str:
+        """Return the current challenge target address."""
+        return str(self.state["target"])
+
+    def publish(self, name: str, value: str) -> None:
+        """Expose a public label and value on the player page."""
+        if not name or not isinstance(value, str):
+            raise ValueError("publish requires a label and a string value")
+        self.state["published"][name] = value
+
+    @property
+    def receipts(self) -> tuple[Receipt, ...]:
+        """Confirmed setup transactions in submission order."""
+        return tuple(Receipt(**item) for item in self.state.get("receipts", []))
+
+    def record_receipt(self, receipt: Receipt) -> None:
+        """Add a confirmed transaction from a native client to development diagnostics."""
+        self.state.setdefault("receipts", []).append(asdict(receipt))
+
+    def transact(self, call: Any, sender: Account | None = None, value: int = 0) -> Any:
+        """Sign and confirm an EVM call as the player, or a named test account."""
+        sender = sender or self.player
+        eth = self.client.eth
+        tx = call.build_transaction(
+            {
+                "from": sender.address,
+                "value": value,
+                "nonce": eth.get_transaction_count(sender.address, "pending"),
+            }
+        )
+        signed = eth.account.sign_transaction(tx, sender.key)
+        txid = eth.send_raw_transaction(signed.raw_transaction)
+        receipt = eth.wait_for_transaction_receipt(
+            txid, timeout=self.config["instance"]["startup_timeout"], poll_latency=0.1
+        )
+        if not receipt.status:
+            raise RuntimeError(f"Transaction {txid.hex()} reverted")
+        self.record_receipt(
+            Receipt(
+                "deploy" if receipt.contractAddress else "call",
+                self.client.to_hex(txid),
+                receipt.blockNumber,
+                receipt.gasUsed,
+                receipt.contractAddress,
+            )
+        )
+        self.log.info("Confirmed %s in block %s", txid.hex(), receipt.blockNumber)
+        return receipt
+
+    def deploy(self, name: str, *args: Any, alias: str | None = None, value: int = 0) -> Any:
+        """Deploy a Foundry artifact with positional constructor arguments."""
+        if Path(name).name != name or not name.isidentifier():
+            raise ValueError(f"Invalid contract name: {name}")
+        matches = list(Path(self.state["out"]).glob(f"*.sol/{name}.json"))
+        if len(matches) != 1:
+            raise ValueError(f"Expected one compiled artifact for {name}, found {len(matches)}")
+        artifact = json.loads(matches[0].read_text(encoding="utf-8"))
+        abi = artifact["abi"]
+        inputs: list[dict[str, Any]] = next(
+            (item["inputs"] for item in abi if item["type"] == "constructor"), []
+        )
+        if len(args) != len(inputs):
+            types = ", ".join(item["type"] for item in inputs)
+            raise TypeError(
+                f"{name}({types}) expects {len(inputs)} arguments, received {len(args)}"
+            )
+        label = alias or name
+        if label in self._contracts:
+            raise ValueError(f"Already deployed {label}. Pass alias= for another instance.")
+        factory = self.client.eth.contract(abi=abi, bytecode=artifact["bytecode"]["object"])
+        receipt = self.transact(factory.constructor(*args), self.deployer, value)
+        entry = {"abi": abi, "address": receipt.contractAddress}
+        self.state["contracts"][label] = entry
+        contract = self.client.eth.contract(**entry)
+        self._contracts[label] = contract
+        return contract
+
+    def contract(self, name: str) -> Any:
+        """Return the native contract object."""
+        return self._contracts[name]
+
+    def is_solved(self) -> bool:
+        """Evaluate the configured completion condition against this simulator."""
+        if script := self.config["challenge"].get("verify"):
+            verify = runpy.run_path(script)["verify"]
+            result = verify(self)
+            if asyncio.iscoroutine(result):
+                result = asyncio.run(result)
+            if not isinstance(result, bool):
+                raise TypeError("verify(ctx) must return a boolean")
+            return result
+        if self.config["chain"] != "evm":
+            from .native import solved
+
+            return solved(self.state)
+        selector = self.config["challenge"]["check"].removesuffix("()")
+        setup = self.client.eth.contract(
+            address=self.state["target"],
+            abi=[
+                {
+                    "name": selector,
+                    "type": "function",
+                    "inputs": [],
+                    "outputs": [{"type": "bool"}],
+                    "stateMutability": "view",
+                }
+            ],
+        )
+        return bool(getattr(setup.functions, selector)().call())

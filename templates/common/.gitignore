@@ -1,0 +1,9 @@
+.chainpit/
+.env
+.venv/
+out/
+cache/
+target/
+build/
+__pycache__/
+.pytest_cache/

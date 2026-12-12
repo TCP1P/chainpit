@@ -1,5 +1,6 @@
 """CI browser journey against a disposable generated EVM challenge."""
 
+import json
 import os
 import sys
 
@@ -7,8 +8,67 @@ from player import finish
 from playwright.sync_api import expect, sync_playwright
 
 
+def check_exports(page, info, base, button):
+    menu = button("Copy as")
+    include = page.get_by_label("Include test key")
+    menu.click()
+    include.check()
+    page.keyboard.press("Escape")
+    expect(menu).to_be_focused()
+    expected = {
+        "RPC_URL": base + info["rpc"],
+        "CHAIN": info["chain"],
+        "CHAIN_ID": str(info["chainId"]),
+        "PLAYER_ADDRESS": info["player"]["address"],
+        "TARGET": info["target"],
+    }
+    for name in (".env", "Bash", "Python", "JSON"):
+        menu.click()
+        expect(include).not_to_be_checked()
+        button(name).click()
+        expect(page.locator("#toast")).to_have_text(name + " copied")
+        text = page.evaluate("window.copied")
+        assert info["player"]["key"] not in text and "PLAYER_KEY" not in text
+        if name == "JSON":
+            data = json.loads(text)
+            assert all(data[k] == v for k, v in expected.items())
+            if info.get("published"):
+                assert json.loads(data["PUBLISHED_JSON"]) == info["published"]
+        else:
+            for key, value in expected.items():
+                line = f"{key}='{value}'"
+                if name == "Bash":
+                    line = "export " + line
+                elif name == "Python":
+                    line = f"{key} = {json.dumps(value)}"
+                assert line in text.splitlines()
+    menu.click()
+    include.check()
+    button("JSON").click()
+    assert (
+        json.loads(page.evaluate("window.copied"))["PLAYER_KEY"]
+        == info["player"]["key"]
+    )
+    menu.click()
+    expect(include).not_to_be_checked()
+    page.locator("h1").click()
+    expect(include).not_to_be_visible()
+    page.evaluate("() => { navigator.clipboard.writeText = () => Promise.reject() }")
+    menu.click()
+    button("JSON").click()
+    manual = page.locator("#manual textarea")
+    expect(manual).to_be_visible()
+    assert "PLAYER_KEY" not in manual.input_value()
+    button("Close").click()
+    expect(manual).to_have_value("")
+
+
 def exercise(browser, base, width, height):
     page = browser.new_page(viewport={"width": width, "height": height})
+    # Never send disposable credentials to the host clipboard.
+    page.add_init_script("""Object.defineProperty(navigator, 'clipboard', {
+        value: {writeText: async text => {window.copied = text}}
+    })""")
     errors = []
     page.on("pageerror", lambda exc: errors.append(str(exc)))
 
@@ -22,6 +82,20 @@ def exercise(browser, base, width, height):
         page.goto(base)
         launch = button("Launch instance →")
         expect(launch).to_be_visible()
+        canvas = page.locator("#scene")
+        expect(canvas).to_be_visible()
+        button("Pause animation").click()
+        expect(button("Play animation")).to_be_visible()
+        frozen = canvas.evaluate("c => c.toDataURL()")
+        page.wait_for_timeout(120)
+        assert canvas.evaluate("c => c.toDataURL()") == frozen
+        button("Play animation").click()
+        page.wait_for_function(
+            "previous => document.querySelector('canvas').toDataURL() !== previous",
+            arg=frozen,
+        )
+        page.emulate_media(reduced_motion="reduce")
+        expect(button("Play animation")).to_be_visible()
         layout()
         with page.expect_response(base + "/api/start", timeout=120000) as started:
             launch.click()
@@ -33,6 +107,7 @@ def exercise(browser, base, width, height):
         layout()
         assert check.bounding_box()["y"] < height
         expect(button("Copy Test key")).to_be_visible()
+        check_exports(page, info, base, button)
         assert info["player"]["key"] not in page.locator("body").inner_text()
         probe = button("Test connection")
         feedback = page.locator("#probe-result")

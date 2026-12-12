@@ -26,6 +26,11 @@ jobs:
           version: v1.5.1
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
       - run: pip install './python[evm,test]' ruff mypy jsonschema
+      - name: Verify embedded player scene
+        run: |
+          npm ci --prefix web --ignore-scripts --no-audit --no-fund
+          npm run --prefix web build
+          git diff --exit-code -- web/scene.min.js
       - run: cargo fmt --all --check && cargo clippy --locked --all-targets -- -D warnings
       - run: rustfmt --edition 2024 --check templates/near/src/lib.rs templates/cosmos/src/lib.rs templates/polkadot/src/lib.rs
       - run: rustfmt --edition 2021 --check templates/solana/src/lib.rs

@@ -505,6 +505,15 @@ pub async fn run(p: Project, port: u16, options: Options) -> Result<()> {
                 )
             }),
         )
+        .route(
+            "/scene.min.js",
+            get(|| async {
+                (
+                    [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
+                    include_str!("../../web/scene.min.js"),
+                )
+            }),
+        )
         .route("/health", get(|| async { "ready" }))
         .route("/api/status", get(status))
         .route("/api/{op}", post(action))

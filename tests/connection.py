@@ -40,6 +40,9 @@ def submit(instance, server: str, image: str) -> None:
 
 def check(browser, base: str, chain: str, *wallet: str) -> None:
     page = browser.new_page(viewport={"width": 1280, "height": 720})
+    page.add_init_script("""Object.defineProperty(navigator, 'clipboard', {
+        value: {writeText: async text => {window.copied = text}}
+    })""")
     errors = []
     page.on("pageerror", lambda exc: errors.append(str(exc)))
     try:
@@ -60,6 +63,13 @@ def check(browser, base: str, chain: str, *wallet: str) -> None:
             assert instance["player"]["address"] in body
             assert instance["player"]["key"] not in body
             assert instance["target"] in body
+            page.get_by_role("button", name="Copy as").click()
+            page.get_by_role("button", name="JSON").click()
+            exported = json.loads(page.evaluate("window.copied"))
+            assert exported["CHAIN"] == chain
+            assert exported["PLAYER_ADDRESS"] == instance["player"]["address"]
+            assert exported["TARGET"] == instance["target"]
+            assert "PLAYER_KEY" not in exported
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             with page.expect_response(
                 lambda r: r.url.startswith(base + instance["rpc"])

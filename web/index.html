@@ -7,6 +7,7 @@
   <title>Chainpit</title>
   <link rel="stylesheet" href="player.css">
   <script defer src="player.js"></script>
+  <script defer src="scene.min.js"></script>
 </head>
 <body>
   <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -19,42 +20,57 @@
     <symbol id="icon-restart" viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 2 8M4 4v6h6"/></symbol>
     <symbol id="icon-stop" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="3"/></symbol>
     <symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="3"/></symbol>
+    <symbol id="play" viewBox="0 0 24 24"><path d="M6 4v16l13-8z" fill="currentColor"/></symbol>
+    <symbol id="pulse" viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></symbol>
+    <symbol id="file" viewBox="0 0 24 24"><path d="M5 3h9l5 5v13H5zm9 0v5h5M9 12h6m-6 4h4"/></symbol>
+    <symbol id="braces" viewBox="0 0 24 24"><path d="M9 3Q6 3 6 6v3q0 3-3 3 3 0 3 3v3q0 3 3 3M15 3q3 0 3 3v3q0 3 3 3-3 0-3 3v3q0 3-3 3"/></symbol>
+    <symbol id="code" viewBox="0 0 24 24"><path d="m7 7-5 5 5 5M17 7l5 5-5 5M14 4l-4 16"/></symbol>
+    <symbol id="book" viewBox="0 0 24 24"><path d="M12 6C9 4 5 4 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></symbol>
   </svg>
   <header><nav>
     <strong><svg><use href="#brand"/></svg>Chainpit</strong>
     <span id="environment">TCP1P / CTF</span>
+    <button id="motion" aria-label="Pause animation" title="Pause animation" hidden><svg><use href="#pause"/></svg></button>
   </nav></header>
   <main>
-    <section class="intro">
-      <div class="meta"><span id="chain">Blockchain</span> <span id="state">Connecting</span></div>
-      <h1 id="title">Challenge workspace</h1>
-      <p id="objective"></p>
-    </section>
-    <section class="launch panel" id="welcome">
-      <div class="art" aria-hidden="true">
-        <svg viewBox="0 0 300 210">
-          <defs>
-            <linearGradient id="ice" x2="1" y2="1"><stop stop-color="#a48aff"/><stop offset="1" stop-color="#5842cc"/></linearGradient>
-            <g id="block"><path d="M54 70 150 22l96 48v13l-96 48-96-48Z" fill="#292353"/>
-            <path d="M54 70 150 22l96 48-96 48Z" fill="url(#ice)"/><path d="M150 118v13M78 58l96 48m-72-60 96 48m-72-60 96 48m0-24-96 48m72-60-96 48m72-60L78 82" opacity=".48"/></g>
-          </defs>
-          <path d="M6 153 150 81l144 72M6 120l144 72 144-72M6 87l144 72 144-72" stroke="#7b69ea" opacity=".5"/>
-          <use href="#block" y="58" opacity=".55"/><use href="#block" y="29" opacity=".82"/><use href="#block"/>
-          <path d="M54 21v43m96-56v14m96 6v36" stroke-dasharray="3 4"/>
-          <circle cx="54" cy="20" r="3"/><circle cx="246" cy="27" r="3"/>
-        </svg>
-      </div>
-      <div class="intro-copy">
-        <h2 id="launch-title">Private blockchain</h2>
-        <p id="launch-help">Connecting to the challenge server…</p>
-        <button class="primary" id="start" hidden>Launch instance <span aria-hidden="true">→</span></button>
-        <progress id="progress" max="5" hidden aria-label="Launch progress"></progress>
-        <noscript>Enable JavaScript to launch a challenge.</noscript>
+    <section class="hero">
+      <div class="art" aria-hidden="true"><canvas id="scene"></canvas></div>
+      <div class="intro">
+        <div class="meta"><span id="chain">Blockchain</span><span id="state">Connecting</span></div>
+        <h1 id="title">Challenge workspace</h1>
+        <p id="objective"></p>
+        <div id="welcome">
+          <h2 id="launch-title" role="status">Private blockchain</h2>
+          <p id="launch-help">Connecting to the challenge server…</p>
+          <button class="primary" id="start" hidden>Launch instance →</button>
+          <progress id="progress" max="5" hidden aria-label="Launch progress"></progress>
+          <noscript>Enable JavaScript to launch a challenge.</noscript>
+        </div>
       </div>
     </section>
+    <p id="notice" role="status"></p>
+    <ol class="steps">
+      <li><h2><svg><use href="#brand"/></svg>Launch</h2><p>Start a private chain with a funded test account.</p></li>
+      <li><h2><svg><use href="#terminal"/></svg>Connect</h2><p>Copy your RPC URL and sign transactions with your test key.</p></li>
+      <li><h2><svg><use href="#flag"/></svg>Claim the flag</h2><p>Complete the objective, then check your solution here.</p></li>
+    </ol>
     <div class="workspace" id="workspace" hidden>
       <section class="panel connection">
-        <h2><svg><use href="#terminal"/></svg>Connection details</h2>
+        <div class="heading">
+          <h2><svg><use href="#terminal"/></svg>Connection details</h2>
+          <div id="export">
+            <button id="copy-as" aria-controls="formats" aria-expanded="false"><svg><use href="#copy"/></svg>Copy as<svg><use href="#down"/></svg></button>
+            <div id="formats" hidden>
+              <button data-format="env"><svg><use href="#file"/></svg>.env</button>
+              <button data-format="bash"><svg><use href="#terminal"/></svg>Bash</button>
+              <button data-format="json"><svg><use href="#braces"/></svg>JSON</button>
+              <button data-format="python"><svg><use href="#code"/></svg>Python</button>
+              <label><input type="checkbox" id="include-key" autocomplete="off">Include test key</label>
+            </div>
+          </div>
+        </div>
         <div id="fields"></div>
         <small><svg><use href="#lock"/></svg>Keep your endpoint and test key private.</small>
       </section>
@@ -71,22 +87,30 @@
           </div>
         </section>
         <section class="panel guide">
-          <h2>Getting started</h2>
+          <h2><svg><use href="#book"/></svg>Getting started</h2>
           <p id="hint"></p>
           <div id="example"></div>
-          <button id="probe">Test connection</button>
+          <button id="probe"><svg><use href="#pulse"/></svg>Test connection</button>
           <p id="probe-result" role="status"></p>
         </section>
       </aside>
     </div>
-    <p id="notice" role="status"></p>
-    <footer>TCP1P <span>Local simulation · Test funds only</span></footer>
+    <div id="toast" role="status"></div>
+    <footer>Chainpit by TCP1P <span>Local simulation · Test funds only</span></footer>
   </main>
   <dialog aria-labelledby="confirm-title">
     <form method="dialog">
       <h2 id="confirm-title"></h2>
       <p>This permanently discards your current chain state and credentials.</p>
       <div><button value="cancel" autofocus>Cancel</button><button value="confirm" id="confirm"></button></div>
+    </form>
+  </dialog>
+  <dialog id="manual" aria-labelledby="manual-title">
+    <form method="dialog">
+      <h2 id="manual-title">Copy manually</h2>
+      <p>Clipboard access is unavailable. Copy the selected text before closing.</p>
+      <textarea readonly spellcheck="false" aria-label="Connection details"></textarea>
+      <div><button>Close</button></div>
     </form>
   </dialog>
 </body>

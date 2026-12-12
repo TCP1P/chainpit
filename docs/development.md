@@ -35,3 +35,10 @@ build. Select exactly one chain. Author commands and benchmark dependencies
 are excluded. Add a chain in the adapter registry, gateway policy, template,
 image and CI matrix.
 Keep the protocol and typed settings in sync with the Python package.
+
+## Player animation
+
+Edit `web/scene.js`, run `npm ci --prefix web` then `npm run --prefix web build`
+and commit `web/scene.min.js` with the source. Only rebuilding the Three.js
+scene needs Node. The embedded canvas pauses offscreen, in hidden tabs and
+on request. Reduced motion starts with a still frame.

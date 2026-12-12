@@ -16,6 +16,7 @@ Requests lock only the selected node after lookup. No database is required.
 | Method and route | Purpose |
 |---|---|
 | GET / | Browser client |
+| GET /player.css, /player.js, /scene.min.js | Embedded player UI and optional animation |
 | GET /health | Service readiness |
 | GET /api/status | Session, proof challenge and current instance |
 | POST /api/start | Submit a proof nonce and launch |
@@ -34,5 +35,10 @@ deploying or verifying). A reload can resume this view. A successful watch
 rebuild replaces the displayed configuration and credentials together.
 During play, the browser refreshes status every 15 seconds to clear ended
 sessions after another tab stops the instance or the service restarts.
+
+**Copy as** formats `RPC_URL`, `CHAIN`, optional `CHAIN_ID`, `PLAYER_ADDRESS`
+and `TARGET` for dotenv, Bash, JSON or Python. Extra fields are serialized
+as `PUBLISHED_JSON`. The player must opt in to `PLAYER_KEY` for each copy.
+The clipboard fallback selects the text locally and clears it on dismissal.
 
 See [chain limits](chains.md) and [trust boundaries](security.md).

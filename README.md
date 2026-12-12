@@ -65,7 +65,7 @@ cd hello-world
 chainpit run
 ```
 
-Open **[localhost:8080](http://localhost:8080)** and click **Launch instance**.
+Open **[localhost:8080](http://localhost:8080)**. Local development starts an instance automatically.
 Foundry may download Solidity 0.8.28 on the first build.
 
 > **Already have a project?** Run `chainpit init --dry-run` in its root to preview
@@ -74,8 +74,9 @@ Foundry may download Solidity 0.8.28 on the first build.
 
 ## Player view
 
-The browser handles proof of work and restores the session on refresh. Players
-can copy their connection details, check the timer and restart with fresh state.
+At an event, launch a private instance in one click. The browser handles proof of
+work and restores the session on refresh. On `main`, use **Copy as** to grab the connection details
+as `.env`, Bash, JSON or Python. **Include test key** applies to one copy only.
 
 ![Running Ethereum example with a private RPC endpoint, masked test key, countdown and completion button. All connection details are illustrative.](docs/assets/player.png)
 

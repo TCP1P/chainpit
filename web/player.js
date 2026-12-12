@@ -38,6 +38,78 @@ async function api(op, body) {
   return response.json();
 }
 
+// Keep variable names fixed even when the author publishes arbitrary labels.
+function connectionText(instance, format, includeKey) {
+  const values = {
+    RPC_URL: location.origin + instance.rpc,
+    CHAIN: instance.chain,
+    ...(instance.chainId != null && {CHAIN_ID: String(instance.chainId)}),
+    PLAYER_ADDRESS: instance.player.address,
+    TARGET: instance.target
+  };
+  if (includeKey) values.PLAYER_KEY = instance.player.key;
+  if (Object.keys(instance.published || {}).length) {
+    values.PUBLISHED_JSON = JSON.stringify(instance.published);
+  }
+  if (format === 'json') return JSON.stringify(values, null, 2);
+  return Object.entries(values).map(([key, value]) => {
+    if (format === 'python') return key + ' = ' + JSON.stringify(value);
+    if (format === 'bash') return 'export ' + key + "='" + value.replaceAll("'", "'\\''") + "'";
+    // Single-quoted dotenv values preserve dollar signs and spaces.
+    return key + "='" + value.replaceAll('\\', '\\\\').replaceAll("'", "\\'") + "'";
+  }).join('\n');
+}
+
+const manual = $('manual');
+const selection = manual.querySelector('textarea');
+let toastTimer, revealTimer;
+
+function toggleFormats(open) {
+  $('formats').hidden = !open;
+  $('copy-as').setAttribute('aria-expanded', String(open));
+  $('include-key').checked = false;
+}
+
+function closeFormats() {
+  toggleFormats(false);
+  $('copy-as').focus({preventScroll: true});
+}
+
+$('copy-as').onclick = () => toggleFormats($('formats').hidden);
+document.addEventListener('pointerdown', event => {
+  if (!$('export').contains(event.target)) toggleFormats(false);
+});
+$('export').onfocusout = event => {
+  if (event.relatedTarget && !$('export').contains(event.relatedTarget)) toggleFormats(false);
+};
+$('export').onkeydown = event => {
+  if (event.key === 'Escape') closeFormats();
+};
+manual.onclose = () => {
+  clearTimeout(revealTimer);
+  selection.value = '';
+};
+
+async function copyText(value, label, secret) {
+  const current = active;
+  try {
+    await navigator.clipboard.writeText(value);
+    if (current !== active) return false;
+    message('toast', label + ' copied');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => message('toast'), 2000);
+    return true;
+  } catch {
+    if (current !== active) return false;
+    if (secret && !confirm('Clipboard unavailable. Reveal your test key for 15 seconds?')) return false;
+    selection.value = value;
+    manual.showModal();
+    selection.select();
+    if (secret) revealTimer = setTimeout(() => manual.close(), 15000);
+    return false;
+  }
+}
+
 function field(parent, label, value, secret = false) {
   const row = document.createElement('div');
   row.className = 'field';
@@ -54,8 +126,7 @@ function field(parent, label, value, secret = false) {
   button.innerHTML = '<svg aria-hidden="true"><use href="#copy"/></svg>';
   let reset;
   button.onclick = async () => {
-    try {
-      await navigator.clipboard.writeText(value);
+    if (await copyText(value, label, secret)) {
       const icon = button.querySelector('use');
       icon.setAttribute('href', '#check');
       button.classList.add('copied');
@@ -66,11 +137,6 @@ function field(parent, label, value, secret = false) {
         button.classList.remove('copied');
         button.setAttribute('aria-label', button.title);
       }, 1800);
-    } catch {
-      if (secret && !confirm('Clipboard unavailable. Reveal your test key for 15 seconds?')) return;
-      code.textContent = value;
-      if (secret) setTimeout(() => { code.textContent = '••••••••••••••••'; }, 15000);
-      message('notice', 'Clipboard unavailable. Select and copy the value manually.', 'warn');
     }
   };
   row.append(content, button);
@@ -78,6 +144,7 @@ function field(parent, label, value, secret = false) {
 }
 
 function progress(stage) {
+  document.body.dataset.phase = 'launching';
   const [step, title, help] = stages[stage];
   message('state', 'Launching');
   $('welcome').hidden = false;
@@ -110,6 +177,11 @@ function countdown(instance, timeout) {
 function clearInstance() {
   clearInterval(timer);
   active = undefined;
+  document.body.dataset.phase = 'idle';
+  toggleFormats(false);
+  $('formats').onclick = null;
+  manual.close();
+  message('toast');
   $('probe').onclick = null;
   $('probe').disabled = false;
   message('probe-result');
@@ -175,13 +247,15 @@ function render(status) {
     clearInstance();
     const duration = timeout % 60 ? timeout + ' seconds' : timeout / 60 + ' min';
     message('state', 'Ready to launch');
-    message('launch-title', 'Launch a private instance');
-    message('launch-help', 'Start a local network with a funded test account. Your session lasts ' + duration + ' and resets when it expires.');
+    message('launch-title');
+    message('launch-help', duration + ' session · State resets on expiry');
     message('start', 'Launch instance →');
     return;
   }
   if (active !== instance.rpc || instance.error) clearInstance();
   $('workspace').hidden = false;
+  $('export').hidden = !!instance.error;
+  document.body.dataset.phase = $('result').dataset.tone === 'success' && $('result').textContent ? 'solved' : 'running';
   $('verify').hidden = !!instance.error;
   $('probe').hidden = !!instance.error;
   if (instance.error) {
@@ -194,10 +268,18 @@ function render(status) {
   message('state', stage ? 'Rebuilding' : 'Running', 'live');
   if (!active) {
     active = instance.rpc;
+    $('formats').onclick = event => {
+      const button = event.target.closest('button[data-format]');
+      if (!button) return;
+      const includeKey = $('include-key').checked;
+      const text = connectionText(instance, button.dataset.format, includeKey);
+      closeFormats();
+      copyText(text, button.textContent, includeKey);
+    };
     $('probe').onclick = () => probe(instance);
     const endpoint = location.origin + instance.rpc;
     field('fields', 'RPC URL', endpoint);
-    if (instance.chainId) field('fields', 'Chain ID', String(instance.chainId));
+    if (instance.chainId != null) field('fields', 'Chain ID', String(instance.chainId));
     field('fields', 'Player address', instance.player.address);
     field('fields', 'Test key', instance.player.key, true);
     const target = {evm: 'Target contract', sui: 'Target package', aptos: 'Target package',

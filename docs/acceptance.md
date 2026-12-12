@@ -39,6 +39,13 @@ The [benchmark snapshot](benchmarks.json) matches commit `84fe330` after
 normalizing Windows line endings in tests/lifecycle.py. Bitcoin timed out
 during one fixture startup and passed a full rerun with unchanged settings.
 
+## Player UI · 2026-12-13
+
+Chromium checked dotenv, Bash, JSON and Python exports at 320, 375 and 1360 px
+with sample data. Coverage includes one-copy key consent, clipboard denial,
+timed dismissal of revealed keys and offscreen pause/resume. The packaged
+adapter suite checks JSON exports against the live player and target.
+
 ## EVM restart rehearsal · 2026-12-12
 
 The 2.0.0 Windows x64 wheel and its verified Linux x64 runtime from

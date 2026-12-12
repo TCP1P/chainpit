@@ -19,16 +19,35 @@ simulator for each player, checks the win condition and cleans up when time runs
 ## Quick start
 
 Try the Ethereum practice challenge with [Foundry](https://getfoundry.sh/)
-and a Python 3.11–3.13 virtual environment. Install the CLI, SDK and tests together.
+and a Python 3.11–3.13 virtual environment. Download the **CLI + SDK** wheel for
+your system, then run the matching command in your download folder.
+
+| System | CLI + SDK | Standalone CLI |
+| --- | --- | --- |
+| Windows x64 | [Wheel](https://github.com/TCP1P/chainpit/releases/download/v2.0.0/chainpit-2.0.0-py3-none-win_amd64.whl) | [Archive](https://github.com/TCP1P/chainpit/releases/download/v2.0.0/chainpit-2.0.0-windows-x64.tar.gz) |
+| Linux x64 | [Wheel](https://github.com/TCP1P/chainpit/releases/download/v2.0.0/chainpit-2.0.0-py3-none-manylinux_2_17_x86_64.whl) | [Archive](https://github.com/TCP1P/chainpit/releases/download/v2.0.0/chainpit-2.0.0-linux-x64.tar.gz) |
+| macOS Apple Silicon | [Wheel](https://github.com/TCP1P/chainpit/releases/download/v2.0.0/chainpit-2.0.0-py3-none-macosx_11_0_arm64.whl) | [Archive](https://github.com/TCP1P/chainpit/releases/download/v2.0.0/chainpit-2.0.0-macos-arm64.tar.gz) |
+
+**Windows**
 
 ```sh
-python -m pip install "chainpit[evm,test]"
-chainpit --version
+python -m pip install "./chainpit-2.0.0-py3-none-win_amd64.whl[evm,test]"
 ```
 
-The CLI comes with the Windows x64, Linux x64 (glibc 2.17+) and macOS 11+
-Apple Silicon wheels. Other platforms get the SDK only.
-[Download standalone binaries and checksums](https://github.com/TCP1P/chainpit/releases/latest).
+**Linux** (glibc 2.17+)
+
+```sh
+python -m pip install "./chainpit-2.0.0-py3-none-manylinux_2_17_x86_64.whl[evm,test]"
+```
+
+**macOS** (11+)
+
+```sh
+python -m pip install "./chainpit-2.0.0-py3-none-macosx_11_0_arm64.whl[evm,test]"
+```
+
+[Checksums and all downloads](https://github.com/TCP1P/chainpit/releases/tag/v2.0.0)
+are available to repository members. The universal wheel contains only the SDK.
 
 <details>
 <summary>Install from a repository checkout</summary>
@@ -45,6 +64,7 @@ python -m pip install -e "./python[evm,test]"
 Create a working Foundry project and start it locally.
 
 ```sh
+chainpit --version
 chainpit new hello-world --chain evm
 cd hello-world
 chainpit run

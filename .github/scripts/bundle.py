@@ -5,17 +5,22 @@ import sys
 import tomllib
 from pathlib import Path
 
+from platform_wheel import TAGS
+
+
+def python_files(version: str) -> set[str]:
+    prefix = f"chainpit-{version}"
+    return {f"{prefix}.tar.gz"} | {
+        f"{prefix}-py3-none-{tag}.whl" for tag in ("any", *TAGS.values())
+    }
+
 
 def bundle(directory: Path, version: str) -> None:
-    prefix = f"chainpit-{version}"
-    expected = {
-        f"{prefix}-linux-x64.tar.gz",
-        f"{prefix}-windows-x64.tar.gz",
-        f"{prefix}-macos-arm64.tar.gz",
-        f"{prefix}-py3-none-any.whl",
-        f"{prefix}.tar.gz",
-        "chainpit-ton.tar.gz",
-    }
+    expected = (
+        python_files(version)
+        | {"chainpit-ton.tar.gz"}
+        | {f"chainpit-{version}-{platform}.tar.gz" for platform in TAGS}
+    )
     files = {p.name for p in directory.iterdir()} - {"SHA256SUMS"}
     if expected != files:
         raise ValueError(

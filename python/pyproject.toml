@@ -5,10 +5,11 @@ build-backend = "hatchling.build"
 [project]
 name = "chainpit"
 version = "2.0.0"
-description = "Python author SDK and pytest fixtures for Chainpit"
+description = "Build, test and run blockchain CTF challenges with a Rust CLI, Python SDK and pytest fixtures"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = []
+keywords = ["blockchain", "ctf", "ethereum", "solana", "pytest"]
 
 [project.optional-dependencies]
 evm = ["web3>=7.12,<8"]

@@ -8,11 +8,26 @@ import tempfile
 from pathlib import Path
 
 
-def check(binary: Path, dist: Path, root: Path) -> None:
-    (wheel,) = dist.glob("chainpit-*.whl")
+def check(binary: Path, dist: Path, root: Path, native: bool = False) -> None:
     subprocess.run([sys.executable, "-m", "venv", root / "env"], check=True)
     python = root / "env" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
-    subprocess.run([python, "-m", "pip", "install", "--no-index", wheel], check=True)
+    subprocess.run(
+        [
+            python,
+            "-m",
+            "pip",
+            "install",
+            "--no-index",
+            "--find-links",
+            dist,
+            "chainpit",
+        ],
+        check=True,
+    )
+    if native:
+        installed = python.parent / binary.name
+        assert installed.read_bytes() == binary.read_bytes(), "CLI differs from archive"
+        binary = installed
     sdk = subprocess.check_output(
         [
             python,
@@ -44,4 +59,9 @@ def check(binary: Path, dist: Path, root: Path) -> None:
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as directory:
-        check(Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve(), Path(directory))
+        check(
+            Path(sys.argv[1]).resolve(),
+            Path(sys.argv[2]).resolve(),
+            Path(directory),
+            "--native" in sys.argv[3:],
+        )

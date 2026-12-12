@@ -67,17 +67,23 @@ jobs:
           tar -czf "$archive" -C "$BIN_DIR" "chainpit$ext"
           sandbox=$(mktemp -d)
           tar -xzf "$archive" -C "$sandbox"
-          python tests/distribution.py "$sandbox/chainpit$ext" dist
+          python -m pip install wheel
+          python .github/scripts/platform_wheel.py "$sandbox/chainpit$ext" "$platform" dist
+          python tests/distribution.py "$sandbox/chainpit$ext" dist --native
           if [[ "$RUNNER_OS" == Linux ]]; then
             docker run --rm --network none -v "$sandbox:/review:ro" -w /tmp \
               debian:bookworm-slim sh -ec '/review/chainpit new hello && cd hello && /review/chainpit config --quiet'
           fi
-          wheel=(dist/*.whl)
+          mkdir native
+          mv "$archive" native/
+          for wheel in dist/*.whl; do
+            if [[ "$wheel" != *-any.whl ]]; then cp "$wheel" native/; fi
+          done
+          wheel=(native/*.whl)
           python -m pip install "${wheel[0]}[evm,test]"
           checkout=$PWD
           cd "$sandbox"
           export CHAINPIT_PYTHON="$(python -c 'import sys; print(sys.executable)')"
-          export PATH="$PWD:$PATH"
           chainpit new hello-world --chain evm
           cd hello-world
           chainpit check
@@ -88,7 +94,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: cli-${{ matrix.os }}
-          path: chainpit-*.tar.gz
+          path: native/
           if-no-files-found: error
   bundle:
     needs: binaries
@@ -104,6 +110,7 @@ jobs:
           python3 .github/scripts/bundle.py archives
           cd archives
           sha256sum --strict --check SHA256SUMS
+          pipx run twine check *.whl
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: chainpit-bundle

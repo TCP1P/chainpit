@@ -16,6 +16,9 @@ class BundleTests(unittest.TestCase):
             "chainpit-1.2.3-windows-x64.tar.gz",
             "chainpit-1.2.3-macos-arm64.tar.gz",
             "chainpit-1.2.3-py3-none-any.whl",
+            "chainpit-1.2.3-py3-none-manylinux_2_17_x86_64.whl",
+            "chainpit-1.2.3-py3-none-win_amd64.whl",
+            "chainpit-1.2.3-py3-none-macosx_11_0_arm64.whl",
             "chainpit-1.2.3.tar.gz",
             "chainpit-ton.tar.gz",
         ):
@@ -24,7 +27,7 @@ class BundleTests(unittest.TestCase):
     def test_checksums(self):
         bundle(self.root, "1.2.3")
         rows = (self.root / "SHA256SUMS").read_text().splitlines()
-        self.assertEqual(len(rows), 6)
+        self.assertEqual(len(rows), 9)
         for line in rows:
             digest, name = line.split("  ")
             self.assertEqual(digest, hashlib.sha256(name.encode()).hexdigest())

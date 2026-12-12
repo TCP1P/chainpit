@@ -18,14 +18,29 @@ simulator for each player, checks the win condition and cleans up when time runs
 
 ## Quick start
 
-Try the Ethereum practice challenge with [Rust](https://rustup.rs/), Python 3.11–3.13
-and [Foundry](https://getfoundry.sh/). From a clone of this repository, activate a
-Python virtual environment and install the CLI and SDK once.
+Try the Ethereum practice challenge with [Foundry](https://getfoundry.sh/)
+and a Python 3.11–3.13 virtual environment. Install the CLI, SDK and tests together.
+
+```sh
+python -m pip install "chainpit[evm,test]"
+chainpit --version
+```
+
+The CLI comes with the Windows x64, Linux x64 (glibc 2.17+) and macOS 11+
+Apple Silicon wheels. Other platforms get the SDK only.
+[Download standalone binaries and checksums](https://github.com/TCP1P/chainpit/releases/latest).
+
+<details>
+<summary>Install from a repository checkout</summary>
+
+Install [Rust](https://rustup.rs/), then run these commands at the repository root.
 
 ```sh
 cargo install --path crates/cli --locked
 python -m pip install -e "./python[evm,test]"
 ```
+
+</details>
 
 Create a working Foundry project and start it locally.
 

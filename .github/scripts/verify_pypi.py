@@ -1,4 +1,4 @@
-"""Check the public wheel and sdist before attaching them to a GitHub release."""
+"""Check every public wheel and the source distribution against the tested files."""
 
 import hashlib
 import json
@@ -8,12 +8,11 @@ from pathlib import Path
 from urllib.error import URLError
 from urllib.request import urlopen
 
+from bundle import python_files
+
 
 def verify(version: str, directory: Path, fetch=urlopen, pause=time.sleep) -> None:
-    files = [
-        directory / f"chainpit-{version}{ext}"
-        for ext in ("-py3-none-any.whl", ".tar.gz")
-    ]
+    files = [directory / name for name in python_files(version)]
     expected = {f.name: hashlib.sha256(f.read_bytes()).hexdigest() for f in files}
     for _ in range(12):
         try:
@@ -35,10 +34,10 @@ def verify(version: str, directory: Path, fetch=urlopen, pause=time.sleep) -> No
             raise ValueError("PyPI file differs from the tested distribution")
         pause(10)
     raise TimeoutError(
-        "PyPI did not list both expected files within the verification window"
+        "PyPI did not list all expected files within the verification window"
     )
 
 
 if __name__ == "__main__":
     verify(sys.argv[1], Path("dist"))
-    print("PyPI wheel and source archive match the release files")
+    print("PyPI wheels and source archive match the release files")

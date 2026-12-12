@@ -11,9 +11,12 @@ uv build python --out-dir "$PWD/dist"
 python tests/distribution.py target/release/chainpit dist
 ```
 
-On Windows use target/release/chainpit.exe. Use a dist directory containing
-one wheel. The distribution check installs it offline in a fresh virtual
-environment and generates all ten projects outside the checkout.
+On Windows use target/release/chainpit.exe. Start with a fresh dist directory.
+The platform jobs run `.github/scripts/platform_wheel.py BINARY PLATFORM dist`
+with the wheel package installed. Select windows-x64, linux-x64 (static musl
+build) or macos-arm64. Run the distribution check with `--native` to confirm
+pip selects the correct wheel, installs the exact CLI bytes and generates all
+ten projects in a clean environment. The universal wheel is SDK-only.
 
 For code changes, PR checks build the wheel and CLI archives on hosted
 runners and exercise a new EVM project and the [Counter import](challenges.md#import-a-foundry-counter)
@@ -24,23 +27,24 @@ creates a project offline on Debian Bookworm. Chain simulators and Python
 packages retain their own platform requirements.
 
 Download `chainpit-bundle` from a successful code PR run. It contains the
-three CLI archives, Python wheel and source distribution, TON bridge and
+three CLI archives, four Python wheels, source distribution, TON bridge and
 SHA256SUMS. After extraction run `sha256sum --check SHA256SUMS` on Linux
 or `shasum -a 256 -c SHA256SUMS` on macOS. A missing, empty or unexpected
 archive fails the build before publication.
 
-Before publishing, configure the repository's GHCR package access and the
+Before publishing, register chainpit for TCP1P/chainpit with the
 [PyPI trusted publisher](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/)
 for release.yml and the pypi environment. Check the
 [acceptance record](acceptance.md) against the release revision.
 
 An approved stable tag matching `vMAJOR.MINOR.PATCH` triggers release.yml.
 It gates publication on CI, the full integration matrix and installation
-tests on Windows, Linux and macOS. Each tag job saves its tested runtime.
-The release checks all ten reports for matching input hashes and commits,
-then loads each saved image and verifies its ID before pushing to GHCR.
-Before creating the GitHub release, compare SHA-256 digests for the wheel
-and source archive against the [PyPI JSON API](https://docs.pypi.org/api/json/).
-The workflow runs this comparison after publishing. Release files include
-verification.json and SHA256SUMS.
-Set CHAINPIT_BASE when using an owner other than tcp1p.
+tests on Windows, Linux and macOS. The release checks all ten reports for
+matching input hashes and commits, then attaches the bundle, verification.json
+and SHA256SUMS to GitHub. PyPI receives the same wheels and source archive.
+The workflow verifies every public digest against the [PyPI JSON API](https://docs.pypi.org/api/json/).
+If publisher setup is pending, finish registration and rerun the failed PyPI job.
+
+GHCR is opt-in. Set the repository variable PUBLISH_IMAGES to true before
+tagging to publish the ten saved images after verifying their IDs. Otherwise
+use [local runtime images](deployment.md).

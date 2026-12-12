@@ -14,7 +14,13 @@ class TestPublication(unittest.TestCase):
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name)
         self.entries = []
-        for extension in (".tar.gz", "-py3-none-any.whl"):
+        for extension in (
+            ".tar.gz",
+            "-py3-none-any.whl",
+            "-py3-none-win_amd64.whl",
+            "-py3-none-manylinux_2_17_x86_64.whl",
+            "-py3-none-macosx_11_0_arm64.whl",
+        ):
             name = "chainpit-2.0.0" + extension
             data = name.encode()
             (self.root / name).write_bytes(data)
@@ -43,6 +49,11 @@ class TestPublication(unittest.TestCase):
 
     def test_missing_source(self):
         self.entries.pop(0)
+        with self.assertRaises(TimeoutError):
+            self.check_files()
+
+    def test_missing_cli(self):
+        self.entries.pop()
         with self.assertRaises(TimeoutError):
             self.check_files()
 

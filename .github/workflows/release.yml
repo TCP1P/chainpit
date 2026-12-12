@@ -28,6 +28,7 @@ jobs:
           name: verification
           path: verification.json
   images:
+    if: vars.PUBLISH_IMAGES == 'true'
     needs: [evidence, distribution]
     runs-on: ubuntu-latest
     permissions:
@@ -51,7 +52,7 @@ jobs:
           echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           docker push "$tag"
   pypi:
-    needs: images
+    needs: github
     environment: pypi
     runs-on: ubuntu-latest
     permissions:
@@ -63,14 +64,19 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: python
-          path: dist
+          name: chainpit-bundle
+          path: archives
+      - run: |
+          cd archives
+          sha256sum --strict --check SHA256SUMS
+          mkdir ../dist
+          mv *.whl "chainpit-${GITHUB_REF_NAME#v}.tar.gz" ../dist/
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1
         with:
           skip-existing: true
       - run: python .github/scripts/verify_pypi.py "${GITHUB_REF_NAME#v}"
   github:
-    needs: pypi
+    needs: [evidence, distribution]
     permissions:
       contents: write
     runs-on: ubuntu-latest
@@ -86,4 +92,6 @@ jobs:
           cd release
           sha256sum --strict --check SHA256SUMS
           sha256sum verification.json >> SHA256SUMS
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes ./*
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "Chainpit ${GITHUB_REF_NAME#v}" --generate-notes \
+            --notes 'Install the wheel for your system with pip to get the CLI and SDK together. The Linux x64, Windows x64 and macOS arm64 archives contain standalone binaries. The any wheel is SDK-only. See the README for quick start commands.' ./*

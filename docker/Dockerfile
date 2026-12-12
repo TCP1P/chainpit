@@ -10,8 +10,9 @@ COPY web web
 COPY python/src python/src
 
 FROM rust AS launcher
-RUN --mount=type=cache,target=/usr/local/cargo/registry \
-    --mount=type=cache,target=/src/target \
+# BuildKit can schedule launcher and cli together on an empty registry.
+RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
+    --mount=type=cache,target=/src/target,sharing=locked \
     cargo build --locked --release --no-default-features --features "$CHAIN" && cp target/release/chainpit /chainpit
 
 FROM python:3.13-slim-bookworm AS wheels
@@ -70,8 +71,8 @@ FROM common AS sui
 COPY --from=native /bin-out/sui /usr/local/bin/
 
 FROM rust AS cli
-RUN --mount=type=cache,target=/usr/local/cargo/registry \
-    --mount=type=cache,target=/src/target \
+RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
+    --mount=type=cache,target=/src/target,sharing=locked \
     CARGO_PROFILE_DEV_DEBUG=0 cargo build --locked && cp target/debug/chainpit /dev-cli
 
 FROM ${CHAIN} AS player-tools

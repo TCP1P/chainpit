@@ -3,6 +3,7 @@
 Read the relevant page in [docs](docs/architecture.md) before changing behavior.
 Treat those pages as the specification. Update them with public changes.
 Track open plan requirements and verification in [acceptance](docs/acceptance.md).
+Use [production readiness](docs/production.md) for event release criteria.
 
 ## Find the code
 

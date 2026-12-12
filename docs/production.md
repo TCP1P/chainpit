@@ -1,0 +1,45 @@
+# Production readiness
+
+**Goal** — An organizer can install a tagged Chainpit release on a small
+Linux host, deploy one Compose service per challenge, run a full event at
+the advertised player cap and recover from failure using the documented steps.
+
+**Status: open.** Record the release commit, image IDs, host limits, challenge
+configuration, traffic profile and results in [acceptance](acceptance.md).
+Repeat the checks on the candidate being shipped. A skipped check stays open.
+
+## Exit criteria
+
+- [ ] **Author workflow.** From a clean machine, generate and import projects,
+  customize funding, run tests and build a release. Reject an unsolved
+  completion test. Keep private tests and development controls out of images.
+- [ ] **Player workflow.** On all ten offline engines, verify launch, restoration,
+  signed completion, flag retrieval and expiry at desktop and phone widths.
+  Verify two concurrent players have independent balances, progress and cleanup.
+- [ ] **Capacity.** Measure CPU, peak memory, disk, startup and cleanup at 0, 1
+  and 5 players. With the event's actual contracts, sustain the configured cap
+  for a full session lifetime, then refill all slots. Record p95 latency and
+  failures. Require no unexpected errors, leaked processes or lost capacity.
+- [ ] **Operations.** Test the HTTPS ingress, readiness, redacted logs, graceful
+  shutdown, failed deployment, simulator failure, service restart and rollback.
+  Confirm a fresh player can finish after recovery. Warn operators that a
+  service restart discards all sessions.
+- [ ] **Distribution.** Verify CI, CLI and SDK versions, published checksums,
+  installation from PyPI, versioned GHCR pulls and the offline build path.
+  A dry run only verifies staging. Record unavailable registries separately.
+
+## Reproduce
+
+Start with [developer setup](development.md), [the engine matrix](testing.md)
+and [deployment](deployment.md). For the short EVM drill, activate the matching
+SDK environment with EVM and test extras. Put the candidate CLI and Foundry on
+PATH and set `CHAINPIT_BASE` if using a local runtime.
+
+```sh
+python tests/rehearsal.py
+```
+
+The drill creates a temporary project, runs its release checks, then starts a
+dedicated Compose service on loopback. It runs three groups of five players,
+restarts with one active session, checks that the session ended and runs five
+more players. It removes the test service, network and challenge image.

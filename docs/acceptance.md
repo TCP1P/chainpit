@@ -1,5 +1,8 @@
 # Chainpit acceptance
 
+The [production readiness goal](production.md) remains open. EVM is the primary
+target. Other adapters are [experimental](chains.md).
+
 All 16 [CI jobs for 2.0.0](https://github.com/TCP1P/chainpit/actions/runs/48975104048)
 passed. The [release run](https://github.com/TCP1P/chainpit/actions/runs/48975104035)
 verified all ten practice challenges and published the GitHub downloads.
@@ -22,3 +25,12 @@ PyPI rejected the upload because no matching Trusted Publisher was registered.
 The [benchmark snapshot](benchmarks.json) matches commit `84fe330` after
 normalizing Windows line endings in tests/lifecycle.py. Bitcoin timed out
 during one fixture startup and passed a full rerun with unchanged settings.
+
+## EVM restart rehearsal · 2026-12-12
+
+The 2.0.0 Windows x64 wheel and its verified Linux x64 runtime from
+[release run 48975104035](https://github.com/TCP1P/chainpit/actions/runs/48975104035)
+passed `python tests/rehearsal.py` on Docker Desktop. All 20 players completed
+in groups of five. Group startup took 1.33–1.63 s. Restart ended a separate
+active session and the next five launches all succeeded. Sustained event
+traffic, HTTPS and rollback remain unverified.

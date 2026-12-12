@@ -3,14 +3,23 @@
 The [production readiness goal](production.md) remains open. EVM is the primary
 target. Other adapters are [experimental](chains.md).
 
-All 16 [candidate jobs at e1e7e02](https://github.com/TCP1P/chainpit/actions/runs/48987450541)
-passed, including all ten engine integrations and three platform builds.
+All 16 [candidate jobs at 6ea7699](https://github.com/TCP1P/chainpit/actions/runs/48991182965)
+passed, including all ten engine integrations, Counter and three platform builds.
 This revision includes changes after 2.0.0.
 
 All 16 [CI jobs for 2.0.0](https://github.com/TCP1P/chainpit/actions/runs/48975104048)
 passed. The [release run](https://github.com/TCP1P/chainpit/actions/runs/48975104035)
 verified all ten practice challenges and published the GitHub downloads.
 PyPI rejected the upload because no matching Trusted Publisher was registered.
+
+The [quick start](../README.md#quick-start) installed 2.0.0 from GitHub on
+Windows and Linux x64. The macOS arm64 download matched the released wheel.
+Locally archived runtimes for all ten chains matched both the Actions ZIP
+digests and the published Docker IDs. Each loaded with the expected SDK and
+simulator executable. Offline CPython 3.13 installs passed on Windows and Linux.
+With Foundry and Solidity cached, Linux exported the EVM sample without network
+access. Five players completed it through Compose with image pulls disabled.
+Anonymous GHCR pulls and PyPI installation remain open.
 
 | Plan | Evidence | Scope |
 |---|---|---|

@@ -105,40 +105,27 @@ def exercise_reconnect(browser, base):
         page.close()
 
 
-def exercise_expiry(browser, base):
-    """Use a disposable server with one slot and a short lifetime."""
-    first = browser.new_page(viewport={"width": 375, "height": 812})
-    waiting = browser.new_page()
-
-    def launch(page):
-        return page.get_by_role("button", name="Launch instance", exact=False)
-
+def exercise_ended(browser, base):
+    """Stopping in a second tab also clears the first tab's stale workspace."""
+    context = browser.new_context()
+    first = context.new_page()
     try:
         first.goto(base)
-        waiting.goto(base)
-        launch(first).click()
+        first.locator("#start").click()
         expect(first.locator("#verify")).to_be_visible(timeout=90000)
-        expect(first.locator("#remaining")).to_have_class("urgent")
-        launch(waiting).click()
-        expect(waiting.locator("#notice")).to_contain_text(
-            "All instances are in use", timeout=10000
+        other = context.new_page()
+        other.goto(base)
+        other.get_by_role("button", name="Stop", exact=True).click()
+        other.get_by_role("button", name="Stop instance").click()
+        expect(other.locator("#start")).to_be_visible()
+        expect(first.locator("#notice")).to_contain_text(
+            "instance ended", timeout=25000
         )
-        expect(launch(waiting)).to_be_enabled()
-        expect(first.locator("#notice")).to_contain_text("expired", timeout=30000)
-        expect(launch(first)).to_be_visible()
         expect(first.locator("#fields")).to_be_empty()
-        with waiting.expect_response(base + "/api/start", timeout=90000) as retry:
-            launch(waiting).click()
-        assert retry.value.ok, f"Retry after expiry returned HTTP {retry.value.status}"
-        expect(waiting.locator("#verify")).to_be_visible()
-        expect(waiting.locator("#notice")).to_be_empty()
-        waiting.get_by_role("button", name="Stop", exact=True).click()
-        waiting.get_by_role("button", name="Stop instance", exact=True).click()
-        expect(launch(waiting)).to_be_visible()
-        print("Capacity, countdown, expiry and retry passed")
+        expect(first.locator("#start")).to_be_enabled()
+        print("Ended session cleared on both tabs")
     finally:
-        first.close()
-        waiting.close()
+        context.close()
 
 
 with sync_playwright() as driver:
@@ -147,7 +134,10 @@ with sync_playwright() as driver:
         for width, height in [(1280, 720), (375, 812)]:
             exercise(browser, sys.argv[1], width, height)
         exercise_reconnect(browser, sys.argv[1])
+        exercise_ended(browser, sys.argv[1])
         if len(sys.argv) > 2:
+            from expiry import exercise_expiry
+
             exercise_expiry(browser, sys.argv[2])
     finally:
         browser.close()

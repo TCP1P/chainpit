@@ -46,8 +46,8 @@ python -m pip install "./chainpit-2.0.0-py3-none-manylinux_2_17_x86_64.whl[evm,t
 python -m pip install "./chainpit-2.0.0-py3-none-macosx_11_0_arm64.whl[evm,test]"
 ```
 
-[Checksums and all downloads](https://github.com/TCP1P/chainpit/releases/tag/v2.0.0)
-are available to repository members. The universal wheel contains only the SDK.
+[Verify your download against the release checksums](https://github.com/TCP1P/chainpit/releases/tag/v2.0.0).
+The universal wheel contains only the SDK.
 
 <details>
 <summary>Install from a repository checkout</summary>
@@ -174,7 +174,7 @@ In the [local benchmark](docs/deployment.md#sizing), the EVM service used **10 M
 at rest and **112 MiB** with five idle players. Measure your own contracts before
 choosing a cap. Memory use varies considerably across chains.
 
-[Build a local image and deploy](docs/deployment.md) · [Review the security model](docs/security.md) · [Check verification coverage](docs/acceptance.md)
+[Build a local image and deploy](docs/deployment.md) · [Review the security model](docs/security.md) · [Check production readiness](docs/production.md)
 
 ---
 

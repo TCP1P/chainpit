@@ -32,5 +32,7 @@ Status includes the public objective and lifetime in seconds. While a launch
 is pending, poll status for `stage` (compiling, starting, initializing,
 deploying or verifying). A reload can resume this view. A successful watch
 rebuild replaces the displayed configuration and credentials together.
+During play, the browser refreshes status every 15 seconds to clear ended
+sessions after another tab stops the instance or the service restarts.
 
 See [chain limits](chains.md) and [trust boundaries](security.md).

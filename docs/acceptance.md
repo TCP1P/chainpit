@@ -32,5 +32,11 @@ The 2.0.0 Windows x64 wheel and its verified Linux x64 runtime from
 [release run 48975104035](https://github.com/TCP1P/chainpit/actions/runs/48975104035)
 passed `python tests/rehearsal.py` on Docker Desktop. All 20 players completed
 in groups of five. Group startup took 1.33–1.63 s. Restart ended a separate
-active session and the next five launches all succeeded. Sustained event
-traffic, HTTPS and rollback remain unverified.
+active session and the next five launches all succeeded.
+
+The source build passed a separate HTTPS drill with a temporary Caddy CA.
+The service detected a stopped Anvil process and released its slot. A broken
+deployment hook failed before player access. Logs identified the stage and
+omitted the hook's private error. Restoring the original service configuration
+on the same image brought back all five slots. Both groups of five completed.
+Sustained traffic on the organizer's contracts remains an event-specific check.

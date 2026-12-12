@@ -3,37 +3,41 @@
 import argparse
 import json
 import os
+import re
 import secrets
-import subprocess
 import sys
 import tarfile
 import tempfile
-import time
 from pathlib import Path
-from urllib.request import urlopen
 
+from compose import read, run, url
 from measurements import validate
 from revision import snapshot
 
 
-def run(*args, **kw):
-    subprocess.run(args, check=True, **kw)
-
-
-def read(*args):
-    return subprocess.check_output(args, text=True).strip()
-
-
-def url(server):
-    endpoint = "http://" + read("docker", "port", server, "8080/tcp")
-    for _ in range(60):
-        try:
-            with urlopen(endpoint + "/health", timeout=2) as response:
-                if response.status == 200:
-                    return endpoint
-        except OSError:
-            time.sleep(0.5)
-    raise TimeoutError("Challenge did not become ready within 30 seconds")
+def check_expiry(bundle, tests, image):
+    original = (bundle / "context/chainpit.toml").read_text(encoding="utf-8")
+    config = bundle / "short.toml"
+    short = re.sub(r"(?m)^timeout = [0-9]+$", "timeout = 20", original)
+    short = re.sub(r"(?m)^max_instances = [0-9]+$", "max_instances = 1", short)
+    config.write_text(short, encoding="utf-8")
+    server = read(
+        "docker",
+        "run",
+        "-d",
+        "--rm",
+        "-e",
+        "FLAG",
+        "-p",
+        "127.0.0.1::8080",
+        "-v",
+        f"{config}:/challenge/chainpit.toml:ro",
+        image,
+    )
+    try:
+        run(sys.executable, tests / "expiry.py", url(server))
+    finally:
+        run("docker", "stop", server)
 
 
 def browsers(source, bundle, chain, image, client, project):
@@ -52,32 +56,39 @@ def browsers(source, bundle, chain, image, client, project):
     ]
     tests = source / "tests"
     try:
-        run(*compose, "up", "-d", "--pull", "never")
+        run(*compose, "up", "-d", "--pull", "never", "--wait", "--wait-timeout", "60")
         server = read(*compose, "ps", "-q", "challenge")
+        assert (
+            read("docker", "inspect", "-f", "{{.State.Health.Status}}", server)
+            == "healthy"
+        )
         base = url(server)
         run(sys.executable, tests / "connection.py", base, chain, server, client)
+        check_expiry(bundle, tests, image)
         if chain == "evm":
             run(sys.executable, tests / "player.py", base)
-            config = bundle / "sample/chainpit.toml"
-            with config.open("a") as handle:
-                handle.write("\n[instance]\ntimeout = 20\nmax_instances = 1\n")
-            short = read(
-                "docker",
-                "run",
-                "-d",
-                "--rm",
-                "-e",
-                "FLAG",
-                "-p",
-                "127.0.0.1::8080",
-                "-v",
-                f"{bundle / 'sample'}:/challenge:ro",
-                image,
-            )
+            run(sys.executable, tests / "browser.py", base)
+            from ingress import ingress
+            from recovery import check_exit, rollback
+
+            os.environ["CHAINPIT_HTTPS"] = "true"
             try:
-                run(sys.executable, tests / "browser.py", base, url(short))
+                run(
+                    *compose,
+                    "up",
+                    "-d",
+                    "--pull",
+                    "never",
+                    "--wait",
+                    "--wait-timeout",
+                    "60",
+                )
+                server = read(*compose, "ps", "-q", "challenge")
+                with ingress(bundle, project) as secure:
+                    check_exit(secure, server)
+                    rollback(bundle, compose, secure, server)
             finally:
-                run("docker", "stop", short)
+                os.environ["CHAINPIT_HTTPS"] = "false"
     finally:
         run(*compose, "down")
 
@@ -238,7 +249,10 @@ def main():
     parser.add_argument("--output", type=Path, default=Path("target/verification"))
     args = parser.parse_args()
     os.environ.update(
-        FLAG="CHAINPIT{local_matrix}", PORT="127.0.0.1:", PYTHONDONTWRITEBYTECODE="1"
+        FLAG="CHAINPIT{local_matrix}",
+        PORT="127.0.0.1:",
+        PYTHONDONTWRITEBYTECODE="1",
+        CHAINPIT_HTTPS="false",
     )
     args.output.mkdir(exist_ok=True, parents=True)
     root = Path(tempfile.mkdtemp(prefix="run-", dir=args.output)).resolve()

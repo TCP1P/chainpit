@@ -168,6 +168,10 @@ function render(status) {
   $('welcome').hidden = !!instance;
   $('start').hidden = !!instance;
   if (!instance) {
+    if (active) {
+      document.querySelector('dialog').close();
+      message('notice', 'Your instance ended. Launch a fresh one to continue.', 'warn');
+    }
     clearInstance();
     const duration = timeout % 60 ? timeout + ' seconds' : timeout / 60 + ' min';
     message('state', 'Ready to launch');
@@ -214,9 +218,11 @@ async function refresh() {
   try {
     const status = await api('status');
     if (current !== version) return;
+    if ($('state').textContent === 'Disconnected') message('notice');
     render(status);
-    if (status.stage || status.development) {
-      polling = setTimeout(refresh, status.stage ? 500 : 3000);
+    if (status.stage || status.development || active) {
+      const delay = status.stage ? 500 : status.development ? 3000 : 15000;
+      polling = setTimeout(refresh, delay);
     }
   } catch {
     if (current !== version) return;

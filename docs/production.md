@@ -37,9 +37,18 @@ PATH and set `CHAINPIT_BASE` if using a local runtime.
 
 ```sh
 python tests/rehearsal.py
+python tests/rehearsal.py --soak 1800
 ```
 
 The drill creates a temporary project, runs its release checks, then starts a
-dedicated Compose service on loopback. It runs three groups of five players,
+dedicated Compose service on loopback with two CPUs and 1 GiB. A temporary
+Caddy proxy provides HTTPS. Its CA stays local to the test process.
+The drill runs three groups of five players,
 restarts with one active session, checks that the session ended and runs five
 more players. It removes the test service, network and challenge image.
+
+The optional Linux cgroup v2 soak holds all five slots for the specified
+lifetime, reads each chain once per second, signs transactions halfway
+through, checks expiry and refills every slot. It reports RPC p95, CPU time,
+peak memory and writable layer size for the challenge container.
+Run `just verify evm` for failed provisioning and rollback.

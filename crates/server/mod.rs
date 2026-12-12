@@ -47,6 +47,7 @@ struct Service {
     p: Project,
     out: PathBuf,
     production: bool,
+    https: bool,
     secret: String,
     slots: Mutex<Slots>,
     pending: Mutex<HashMap<String, Arc<Progress>>>,
@@ -102,9 +103,10 @@ async fn status(State(a): State<App>, h: HeaderMap) -> Response {
     }
     let mut response = Json(value).into_response();
     if a.production {
+        let secure = if a.https { "; Secure" } else { "" };
         response.headers_mut().insert(
             header::SET_COOKIE,
-            format!("chainpit={sid}; HttpOnly; SameSite=Strict; Path=/")
+            format!("chainpit={sid}; HttpOnly; SameSite=Strict; Path=/{secure}")
                 .parse()
                 .unwrap(),
         );
@@ -199,7 +201,11 @@ async fn action(
                 Ok(Json(info))
             }
             Err(e) => {
-                if !a.production {
+                if a.production {
+                    // Author exceptions can contain private deployment inputs.
+                    let stage = *stage.lock().await;
+                    tracing::error!(chain = %a.p.cfg.chain, stage, "Instance setup failed");
+                } else {
                     tracing::error!("{e:#}");
                 }
                 Err(error(
@@ -396,7 +402,11 @@ async fn reap(a: &Service, check_process: bool) {
             }
         }
         let mut n = s.write().await;
-        if n.birth.elapsed().as_secs() >= n.ttl || !matches!(n.child.try_wait(), Ok(None)) {
+        let expired = n.birth.elapsed().as_secs() >= n.ttl;
+        if expired || !matches!(n.child.try_wait(), Ok(None)) {
+            if !expired {
+                tracing::warn!(chain = %n.chain, "Simulator exited before expiry");
+            }
             n.stop().await;
             let mut slots = a.slots.lock().await;
             if slots.get(&k).is_some_and(|v| Arc::ptr_eq(&s, v)) {
@@ -437,7 +447,12 @@ pub async fn run(p: Project, port: u16, options: Options) -> Result<()> {
         debug,
         json,
     } = options;
+    let https = std::env::var("CHAINPIT_HTTPS").unwrap_or_else(|_| "false".into());
     if production {
+        ensure!(
+            matches!(https.as_str(), "true" | "false"),
+            "Set CHAINPIT_HTTPS to true or false"
+        );
         ensure!(
             std::env::var("FLAG").is_ok_and(|v| !v.is_empty()),
             "Set FLAG for production"
@@ -459,6 +474,7 @@ pub async fn run(p: Project, port: u16, options: Options) -> Result<()> {
         p,
         out,
         production,
+        https: https == "true",
         secret: token(),
         debug,
         slots: Mutex::default(),

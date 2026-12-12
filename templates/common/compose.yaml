@@ -6,5 +6,6 @@ services:
       - "${PORT:-8080}:8080"
     environment:
       FLAG: ${FLAG:?Set FLAG for this challenge}
+      CHAINPIT_HTTPS: ${CHAINPIT_HTTPS:-false}
     restart: unless-stopped
     stop_grace_period: 15s

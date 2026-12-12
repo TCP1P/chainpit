@@ -75,13 +75,15 @@ only displays startup instructions.
 The matrix runs tests/connection.py on each packaged service. **Test connection**
 sends one read to the player endpoint. The test restores a running session,
 uses the matching lifecycle image to sign the sample transaction, checks the
-flag at desktop and phone sizes and stops the instance.
+flag at desktop and phone sizes and stops the instance. On every chain a
+second one-slot service checks capacity, countdown, expiry and immediate retry.
 
 The EVM Compose check runs tests/browser.py with Chromium at desktop and phone
 sizes. It launches, reloads, checks unsolved state, submits a sample transaction,
 retrieves the flag and verifies restart and stop. It also retries after losing
-connectivity and reloads during launch. A second one-slot service
-tests a full server, countdown, automatic expiry and immediate retry.
+connectivity, reloads during launch and checks two tabs after stop.
+The EVM job also tests HTTPS with a temporary local CA, simulator exit,
+redacted setup failure and rollback. It checks all five slots after recovery.
 
 The packaging job runs tests/native_project.py with networking disabled.
 It rejects an unsolved completion test on every engine, imports an edited

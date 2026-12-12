@@ -177,6 +177,13 @@ def test_generate(tmp_path, chain):
     validate(config, schema)
     assert config["chain"] == chain
     assert config["objective"]
+    manifest = project / "chainpit.toml"
+    balance = config["accounts"]["player"]["balance"]
+    example = f'# [accounts.player]\n# balance = "{balance}"'
+    source = manifest.read_text()
+    assert example in source
+    manifest.write_text(source.replace(example, example.replace("# ", "")))
+    assert json.loads(run(project, "config", "--json")) == config
     assert "exists" in run(tmp_path, "new", "hello", success=False)
 
 

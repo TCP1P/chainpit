@@ -107,6 +107,7 @@ def test_completion(challenge):
 | What you want to do | Run in the project |
 | --- | --- |
 | Check deployment and initial state | `chainpit check` |
+| Inspect [funding transactions](docs/challenges.md#fund-accounts-and-send-transactions) on a running instance | `chainpit logs --receipts` |
 | Run the completion test in isolation | `chainpit test -k completion` |
 | Inspect accounts and contracts in Python | `chainpit shell` |
 | Measure resource use at different player counts | `chainpit bench --json` |
@@ -130,10 +131,16 @@ from chainpit import Context
 
 
 def deploy(ctx: Context):
-    alice = ctx.account("alice", balance="100 ether")
-    ctx.publish("Alice", alice.address)
+    # alice = ctx.account("alice", balance="100 ether")
+    # ctx.publish("Alice", alice.address)
     return ctx.deploy("Setup")
 ```
+
+Uncomment the two lines to fund Alice. To see an actual payment, try the
+[EVM transfer and deposit](templates/evm/deploy.py) or the
+[Solana transfer](templates/solana/deploy.py). With the 2.0.0 CLI, copy the
+examples into the generated project. The EVM deposit also needs
+[`deposit()` in Setup.sol](templates/evm/src/Setup.sol).
 
 [Network settings and fixtures](docs/configuration.md) · [Python SDK](docs/sdk.md) · [Debugging](docs/debugging.md)
 

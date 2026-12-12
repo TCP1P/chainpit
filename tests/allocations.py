@@ -1,6 +1,7 @@
 """Check named balances via the SDK against each offline simulator."""
 
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -21,6 +22,49 @@ amounts = {
 chain = sys.argv[1]
 amount, expected = amounts[chain]
 roles = ["player"] if chain in ("bitcoin", "ton") else ["player", "alice"]
+
+
+def check_transfers(project: Path) -> None:
+    """Run the commented examples exactly as shipped, including a normal solve."""
+    script = project / "deploy.py"
+    example = (project / "original.py").read_text()
+    # Keep the numbered instructions and uncomment the code underneath.
+    script.write_text(re.sub(r"^    # (?!\d+\. )", "    ", example, flags=re.MULTILINE))
+    if chain == "evm":
+        setup = project / "src/Setup.sol"
+        setup.write_text(
+            setup.read_text().replace("// function deposit", "function deposit")
+        )
+        checks = """
+    deploy, transfer, deposit = challenge.receipts
+    assert [deploy.operation, transfer.operation, deposit.operation] == ["deploy", "transfer", "call"]
+    eth = challenge.client.eth
+    payment = eth.get_transaction(transfer.transaction)
+    assert payment["from"] == challenge.deployer.address
+    assert payment["to"] == alice.address
+    assert payment.value == challenge.ether("0.5")
+    receipt = eth.get_transaction_receipt(deposit.transaction)
+    assert receipt["from"] == alice.address and receipt.to == challenge.target
+    assert eth.get_balance(challenge.target) == challenge.ether("0.25")
+    fee = receipt.gasUsed * receipt.effectiveGasPrice
+    assert challenge.balance(alice) == challenge.ether("2.25") - fee
+"""
+    else:
+        checks = """
+    assert challenge.receipts[0].operation == "transfer"
+    assert challenge.balance(alice) == challenge.allocation("alice") + 500_000_000
+"""
+    (project / "tests/test_payments.py").write_text(
+        """def test_payments(challenge):
+    alice = challenge.account("alice")
+    assert challenge.state["published"]["Alice"] == alice.address
+    assert challenge.balance("player") == challenge.allocation()
+    assert not challenge.is_solved()
+"""
+        + checks
+    )
+    subprocess.run(["chainpit", "test"], cwd=project, check=True)
+
 
 with tempfile.TemporaryDirectory() as temp:
     project = Path(temp) / "funding"
@@ -44,3 +88,5 @@ with tempfile.TemporaryDirectory() as temp:
         )
     )
     subprocess.run(["chainpit", "check"], cwd=project, check=True)
+    if chain in ("evm", "solana"):
+        check_transfers(project)

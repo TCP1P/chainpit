@@ -12,10 +12,16 @@ from chainpit import Context
 
 
 def deploy(ctx: Context):
-    alice = ctx.account("alice", balance="2 ether")
-    ctx.publish("Alice", alice.address)
+    # Optional: set Alice's starting balance and publish only her address.
+    # alice = ctx.account("alice", balance="2 ether")
+    # ctx.publish("Alice", alice.address)
     return ctx.deploy("Setup")
 ```
+
+`ctx.account(name, balance=...)` sets an absolute EVM balance without a transaction.
+Omit `balance` to reuse the account without changing its funds. See the
+[transfer examples](challenges.md#fund-accounts-and-send-transactions) to add
+funds through a signed transaction and inspect the receipt.
 
 | Member | Use |
 |---|---|
@@ -27,7 +33,8 @@ def deploy(ctx: Context):
 | ctx.deploy(name, *args, alias=None) | Deploy a Foundry artifact |
 | ctx.contract(name) | Resolve a deployed Web3 contract |
 | ctx.account(name, balance=None) | Find a configured account. Dynamic funding is EVM-only |
-| ctx.transact(call, sender=None) | Sign and confirm a local EVM transaction |
+| ctx.ether("0.25") | Convert an exact ETH amount to wei |
+| ctx.transact(call, sender=None, value=0) | Sign an EVM call with a value in wei. Defaults to the player, so specify the sender in setup. |
 | ctx.balance(account) | Current native balance in base units. Bitcoin counts confirmed outputs |
 | ctx.allocation(name="player") | Configured amount before deployment and fees |
 | ctx.target | Current target address |

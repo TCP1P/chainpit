@@ -28,6 +28,34 @@ TON uses contracts/Challenge.tolk and build.cjs. Bitcoin's verifier checks
 the funding output, payment amount and session memo in a single transaction.
 See the [capability table](chains.md) for toolchain versions and limitations.
 
+## Fund accounts and send transactions
+
+Set the player's initial balance in `chainpit.toml`. For example, to start
+with 15 ETH, edit the two commented lines in the EVM project.
+
+```toml
+name = "Practice"
+chain = "evm"
+
+[accounts.player]
+balance = "15 ether"
+```
+
+For a transfer with a sender, fee and receipt, uncomment the numbered examples
+in `deploy.py`. They use local test funds. Leave the instructions commented.
+
+| Example | What to enable | Expected result |
+|---|---|---|
+| [EVM](../templates/evm/deploy.py) | Steps 1 and 2 | Alice starts with 2 ETH. The deployer pays her 0.5 ETH and covers gas. |
+| EVM contract deposit | Step 3 and `deposit()` in [Setup.sol](../templates/evm/src/Setup.sol) after steps 1 and 2 | The contract holds 0.25 ETH. Alice keeps 2.25 ETH minus gas. |
+| [Solana](../templates/solana/deploy.py) | Add `[accounts.alice]` with `balance = "2 SOL"` to the manifest and enable the transfer block | The deployer sends 500,000,000 lamports. Alice ends with 2.5 SOL. |
+
+Run `chainpit test`, then `chainpit run`. In another terminal in the same
+project, use `chainpit logs --receipts` to inspect the transactions and
+`chainpit shell` to check `ctx.balance("alice")` in base units.
+The default player balance test still passes because only the author accounts
+pay for these transactions.
+
 ## Import a Foundry Counter
 
 In a standard Forge project with Counter.sol, run `chainpit init`.

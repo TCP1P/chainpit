@@ -179,7 +179,12 @@ pub fn scaffold(root: &Path, chain: &str, mode: Scaffold) -> Result<Vec<String>>
         } else {
             ""
         };
-        format!("objective = {objective:?}\n{network}")
+        let (player, _) = crate::config::Config::default_balances(chain)?;
+        format!(
+            "objective = {objective:?}\n{network}\n\
+             # Optional: uncomment both lines and edit the player's starting balance.\n\
+             # [accounts.player]\n# balance = \"{player}\"\n"
+        )
     };
     let mut files = vec![
         (

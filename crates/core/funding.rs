@@ -40,9 +40,8 @@ pub fn units(chain: &str, source: &str) -> Result<u128> {
 }
 
 impl Config {
-    pub fn resolve_accounts(&mut self, at: impl Fn(&str) -> String) -> Result<()> {
-        let chain = self.chain.as_str();
-        let (player, deployer) = match chain {
+    pub fn default_balances(chain: &str) -> Result<(&'static str, &'static str)> {
+        Ok(match chain {
             "evm" => ("10 ether", "100 ether"),
             "solana" => ("10 SOL", "10 SOL"),
             "aptos" => ("1 APT", "1 APT"),
@@ -54,7 +53,12 @@ impl Config {
             "starknet" => ("1000 STRK", "1000 STRK"),
             "sui" => ("10 SUI", "100 SUI"),
             _ => bail!("unsupported chain {chain}"),
-        };
+        })
+    }
+
+    pub fn resolve_accounts(&mut self, at: impl Fn(&str) -> String) -> Result<()> {
+        let chain = self.chain.as_str();
+        let (player, deployer) = Self::default_balances(chain)?;
         for (name, balance) in [("player", player), ("deployer", deployer)] {
             if !balance.is_empty() {
                 self.accounts.entry(name.into()).or_insert_with(|| Account {

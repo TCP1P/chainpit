@@ -6,6 +6,20 @@ from solders.pubkey import Pubkey
 
 
 def deploy(ctx: Context) -> str:
+    # 1. Optional: add [accounts.alice] with balance = "2 SOL" to chainpit.toml.
+    # 2. Send another 0.5 SOL from the deployer before initializing the program.
+    # from solders.system_program import TransferParams, transfer
+    #
+    # alice = ctx.account("alice")
+    # params = TransferParams(
+    #     from_pubkey=Pubkey.from_string(ctx.deployer.address),
+    #     to_pubkey=Pubkey.from_string(alice.address),
+    #     lamports=500_000_000,
+    # )
+    # signature = send(ctx.rpc, ctx.deployer, [transfer(params)])
+    # ctx.record_receipt(Receipt("transfer", signature))
+    # ctx.publish("Alice", alice.address)
+
     program = deploy_program(ctx)
     state = Keypair()
     player = Pubkey.from_string(ctx.player.address)

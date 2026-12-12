@@ -4,7 +4,9 @@ import logging
 import runpy
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeVar
+
+Client = TypeVar("Client")
 
 
 @dataclass(frozen=True)
@@ -32,7 +34,8 @@ class Context:
             raise ValueError("Chainpit protocol mismatch. Install the matching CLI and SDK.")
         self.state = state
         self.log = logging.getLogger("chainpit")
-        self.config = state["config"]
+        self.config: dict[str, Any] = state["config"]
+        self.settings: dict[str, Any] = self.config.get("settings", {})
         from .native import Rpc
 
         self.rpc = Rpc(state["rpc"], state.get("auth"))
@@ -72,6 +75,14 @@ class Context:
             self.client = SubstrateInterface(url=state["rpc"])
         else:
             self.client = self.rpc
+
+    def native(self, kind: type[Client]) -> Client:
+        """Return the existing native client with a checked type for autocomplete."""
+        if not isinstance(self.client, kind):
+            raise TypeError(
+                f"{self.config['chain']} uses {type(self.client).__name__}, expected {kind.__name__}"
+            )
+        return self.client
 
     @staticmethod
     def ether(value: int | str) -> int:
@@ -138,17 +149,25 @@ class Context:
 
     def transact(self, call: Any, sender: Account | None = None, value: int = 0) -> Any:
         """Sign and confirm an EVM call as the player, or a named test account."""
+        from web3.exceptions import ContractCustomError
+
         sender = sender or self.player
         eth = self.client.eth
-        tx = call.build_transaction(
-            {
-                "from": sender.address,
-                "value": value,
-                "nonce": eth.get_transaction_count(sender.address, "pending"),
-            }
-        )
-        signed = eth.account.sign_transaction(tx, sender.key)
-        txid = eth.send_raw_transaction(signed.raw_transaction)
+        try:
+            tx = call.build_transaction(
+                {
+                    "from": sender.address,
+                    "value": value,
+                    "nonce": eth.get_transaction_count(sender.address, "pending"),
+                }
+            )
+            signed = eth.account.sign_transaction(tx, sender.key)
+            txid = eth.send_raw_transaction(signed.raw_transaction)
+        except ContractCustomError as exc:
+            from .evm import explain_revert
+
+            explain_revert(exc, getattr(call, "contract_abi", None) or call.abi)
+            raise
         receipt = eth.wait_for_transaction_receipt(
             txid, timeout=self.config["instance"]["startup_timeout"], poll_latency=0.1
         )
@@ -179,7 +198,7 @@ class Context:
             (item["inputs"] for item in abi if item["type"] == "constructor"), []
         )
         if len(args) != len(inputs):
-            types = ", ".join(item["type"] for item in inputs)
+            types = ", ".join(f"{item['type']} {item.get('name', '')}".strip() for item in inputs)
             raise TypeError(
                 f"{name}({types}) expects {len(inputs)} arguments, received {len(args)}"
             )

@@ -21,6 +21,8 @@ def deploy(ctx: Context):
 |---|---|
 | ctx.player, ctx.deployer | Ephemeral account objects |
 | ctx.client | Web3, Solana AsyncClient, Aptos RestClient, Starknet FullNodeClient, SubstrateInterface or local RPC transport |
+| ctx.native(Web3) | Return the same client with a checked type for autocomplete. Import the expected class from its native SDK |
+| ctx.settings | Custom [author settings](configuration.md#author-settings), empty by default |
 | ctx.rpc | Synchronous transport for JSON-RPC chains |
 | ctx.deploy(name, *args, alias=None) | Deploy a Foundry artifact |
 | ctx.contract(name) | Resolve a deployed Web3 contract |

@@ -178,6 +178,12 @@ impl Node {
         .and_then(|s| s);
         if let Err(err) = result {
             if debug && node.file().exists() {
+                // The bridge saves completed transactions even if a later hook raises.
+                if let Ok(data) = fs::read(node.file())
+                    && let Ok(state) = serde_json::from_slice(&data)
+                {
+                    node.state = state;
+                }
                 tracing::error!("{err:#}. Instance retained for chainpit shell");
                 node.error = Some(format!("{err:#}"));
             } else {

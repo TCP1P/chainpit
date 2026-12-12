@@ -26,8 +26,14 @@ The shell has provisioning privileges. Reset before testing as a player.
 
 Use `chainpit logs --receipts --json` or `ctx.receipts` to inspect the
 current deployment in order. The sample setup helpers record transaction
-IDs with contract, height and gas when available.
+IDs with contract, height and gas when available. In debug mode, receipts
+from completed hooks remain available if a later deployment fails.
 These records are local to the current instance and disappear on reset.
+
+EVM constructor errors list expected argument types and names. If Web3
+returns a custom revert with matching ABI data, `ctx.deploy` and
+`ctx.transact` attach its decoded arguments to the original Python exception.
+Fix the script and run `chainpit reset` to retry.
 
 - Missing compiler or simulator → check PATH and [versions](chains.md).
 - Import error → install the extra in your active environment or set CHAINPIT_PYTHON.

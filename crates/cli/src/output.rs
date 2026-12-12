@@ -7,11 +7,17 @@ fn text(v: &Value) -> &str {
 pub fn print(action: &Action, value: &Value) {
     match action {
         Action::New { .. } | Action::Init { .. } => {
-            let files = value["created"].as_array().unwrap();
+            let planned = value.get("planned");
+            let files = planned.unwrap_or(&value["created"]).as_array().unwrap();
             if files.is_empty() {
                 println!("Chainpit is already initialized.");
             } else {
-                println!("Created {} files", files.len());
+                let verb = if planned.is_some() {
+                    "Would add"
+                } else {
+                    "Created"
+                };
+                println!("{verb} {} files", files.len());
                 for file in files {
                     println!("  {}", text(file));
                 }

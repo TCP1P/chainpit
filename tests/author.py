@@ -122,6 +122,9 @@ def test_editor_schema(tmp_path):
     validator = Draft202012Validator(schema)
     minimal = {"name": "Hello", "chain": "solana"}
     assert validator.is_valid(minimal)
+    assert validator.is_valid(
+        minimal | {"settings": {"locks": [1, 2], "pool": {"rate": 4}}}
+    )
     for invalid in [
         {"name": " "},
         {"chain": "unknown"},
@@ -130,6 +133,7 @@ def test_editor_schema(tmp_path):
         {"instance": {"max_instances": 1025}},
         {"network": {"block_time": 0}},
         {"accounts": {"player": {"balance": "missing"}}},
+        {"settings": "invalid"},
     ]:
         assert not validator.is_valid(minimal | invalid)
 
@@ -194,7 +198,14 @@ def test_generate(tmp_path, chain):
 def test_init(tmp_path, chain, manifest, body):
     (tmp_path / manifest).write_text(body)
     (tmp_path / "deploy.py").write_text("# original")
-    run(tmp_path, "init", "--yes")
+    preview = json.loads(run(tmp_path, "init", "--dry-run", "--json"))
+    assert preview["chain"] == chain
+    assert set(preview["planned"]) >= {"chainpit.toml", "compose.yaml"}
+    assert {p.name for p in tmp_path.iterdir()} == {manifest, "deploy.py"}
+    assert (
+        json.loads(run(tmp_path, "init", "--yes", "--json"))["created"]
+        == preview["planned"]
+    )
     run(tmp_path, "init", "--yes")
     assert (tmp_path / "deploy.py").read_text() == "# original"
     assert (tmp_path / manifest).read_text() == body
@@ -204,6 +215,102 @@ def test_init(tmp_path, chain, manifest, body):
     cfg = tmp_path / "chainpit.toml"
     cfg.write_text(cfg.read_text() + "\n[instance]\ntimout=10")
     assert "Did you mean timeout" in run(tmp_path, "config", success=False)
+
+
+def test_init_from_existing_config(tmp_path):
+    source = 'name = "Nonstandard layout"\nchain = "near"\n'
+    (tmp_path / "chainpit.toml").write_text(source)
+    assert "Would add" in run(tmp_path, "init", "--dry-run")
+    assert "already selects near" in run(
+        tmp_path, "init", "--chain", "evm", "--yes", success=False
+    )
+    assert not (tmp_path / "compose.yaml").exists()
+    run(tmp_path, "init", "--yes")
+    assert "chainpit-near-" in (tmp_path / "compose.yaml").read_text()
+    assert (tmp_path / "chainpit.toml").read_text() == source
+    assert not json.loads(run(tmp_path, "init", "--dry-run", "--json"))["planned"]
+
+
+def test_settings_round_trip(tmp_path):
+    path = tmp_path / "chainpit.toml"
+    path.write_text(
+        'name="Custom"\nchain="bitcoin"\n[settings]\n'
+        'schedule = [{start=2026-12-12, amount="20 sats", multiplier=1.25}]\n'
+    )
+    expected = {
+        "schedule": [{"start": "2026-12-12", "amount": "20 sats", "multiplier": 1.25}]
+    }
+    assert "settings" not in json.loads(run(tmp_path, "config", "--default", "--json"))
+    assert json.loads(run(tmp_path, "config", "--json"))["settings"] == expected
+    path.write_text(run(tmp_path, "config"))
+    assert json.loads(run(tmp_path, "config", "--json"))["settings"] == expected
+    path.write_text(path.read_text().replace("1.25", "inf"))
+    assert "settings.schedule" in run(tmp_path, "config", success=False)
+
+
+@pytest.mark.skipif(not shutil.which("forge"), reason="requires Foundry")
+def test_debug_revert_and_reset(tmp_path):
+    run(tmp_path, "new", "custom")
+    root = tmp_path / "custom"
+    cfg = root / "chainpit.toml"
+    with cfg.open("a") as file:
+        file.write(
+            "\n[settings.pool]\namounts = [7, 11]\nenabled = true\n"
+            '\n[challenge]\nbefore_deploy = ["first.py"]\n'
+        )
+    (root / "first.py").write_text(
+        "async def setup(ctx):\n"
+        "    from web3 import Web3\n"
+        "    assert ctx.native(Web3) is ctx.client\n"
+        "    assert ctx.settings['pool']['enabled']\n"
+        "    ctx.deploy('Challenge')\n"
+    )
+    (root / "src/Setup.sol").write_text(
+        "pragma solidity ^0.8.24;\n"
+        "contract Setup {\n"
+        "  error TooSmall(uint256 received, uint256 required);\n"
+        "  constructor(uint256 amount) { if (amount < 10) revert TooSmall(amount, 10); }\n"
+        "  function isSolved() external pure returns (bool) { return false; }\n"
+        "}\n"
+    )
+    script = root / "deploy.py"
+    failure = run(root, "check", success=False)
+    assert "Setup(uint256 amount) expects 1" in failure and "deploy.py" in failure
+    script.write_text(
+        "def deploy(ctx):\n    return ctx.deploy('Setup', ctx.settings['pool']['amounts'][0])\n"
+    )
+    server = subprocess.Popen(
+        [cli, "debug", "--port", "0"],
+        cwd=root,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    try:
+        control = root / ".chainpit/control.json"
+        for _ in range(240):
+            if control.exists():
+                break
+            assert server.poll() is None, run(root, "logs")
+            time.sleep(0.25)
+        assert control.exists()
+        logs = run(root, "logs")
+        assert "ContractCustomError" in logs
+        assert "TooSmall(received=7, required=10)" in logs
+        assert len(json.loads(run(root, "logs", "--receipts", "--json"))) == 1
+        assert "[7, 11]" in run(
+            root, "shell", stdin="print(ctx.settings['pool']['amounts'])\n"
+        )
+        script.write_text(script.read_text().replace("[0]", "[1]"))
+        fresh = json.loads(run(root, "reset", "--json"))
+        assert fresh["target"] and "settings" not in fresh
+        assert len(json.loads(run(root, "logs", "--receipts", "--json"))) == 2
+    finally:
+        if server.poll() is None:
+            if control.exists():
+                run(root, "stop")
+            else:
+                server.terminate()
+            server.wait(timeout=15)
 
 
 @pytest.mark.skipif(not shutil.which("forge"), reason="requires Foundry")
@@ -437,6 +544,59 @@ def test_cargo_inference_and_override(tmp_path, chain):
     resolved = json.loads(run(root, "config", "--json"))["challenge"]
     assert resolved["build"] == ["custom-builder"]
     assert resolved["artifacts"] == ["local.wasm"]
+
+
+def test_cargo_workspace(tmp_path):
+    (tmp_path / "Cargo.toml").write_text(
+        '[workspace]\nmembers = ["contracts/*"]\nresolver = "2"\n'
+    )
+
+    def member(name):
+        folder = tmp_path / "contracts" / name
+        (folder / "src").mkdir(parents=True)
+        (folder / "src/lib.rs").write_text("")
+        (folder / "Cargo.toml").write_text(
+            f'[package]\nname="{name}"\nversion="1.0.0"\nedition="2021"\n'
+            '[lib]\ncrate-type=["cdylib", "rlib"]\n'
+            "# near-sdk is unrelated\n[dependencies]\n"
+            'sdk = { package="cosmwasm-std", version="2" }\n'
+        )
+
+    member("my-vault")
+    initial = set(tmp_path.rglob("*"))
+    assert json.loads(run(tmp_path, "init", "--dry-run", "--json"))["chain"] == "cosmos"
+    assert initial == set(tmp_path.rglob("*"))
+    run(tmp_path, "init", "--yes")
+    config = json.loads(run(tmp_path, "config", "--json"))["challenge"]
+    assert config["build"][-2:] == ["--package", "my-vault"]
+    assert config["artifacts"] == [
+        "target/wasm32-unknown-unknown/release/my_vault.wasm"
+    ]
+    member("my-pool")
+    assert "Multiple cdylib" in run(tmp_path, "config", success=False)
+    with (tmp_path / "chainpit.toml").open("a") as config_file:
+        config_file.write(
+            '\n[challenge]\nbuild = ["make"]\nartifacts = ["both.wasm"]\n'
+        )
+    assert json.loads(run(tmp_path, "config", "--json"))["challenge"]["build"] == [
+        "make"
+    ]
+
+
+def test_anchor_discovery(tmp_path):
+    (tmp_path / "Anchor.toml").write_text("[programs.localnet]")
+    (tmp_path / "Cargo.toml").write_text('[workspace]\nmembers = ["programs/*"]\n')
+    member = tmp_path / "programs" / "vault"
+    (member / "src").mkdir(parents=True)
+    (member / "src/lib.rs").write_text("")
+    (member / "Cargo.toml").write_text(
+        '[package]\nname="vault"\nversion="1.0.0"\n'
+        '[lib]\nname="my_vault"\ncrate-type=["cdylib","lib"]\n'
+    )
+    run(tmp_path, "init", "--yes")
+    config = json.loads(run(tmp_path, "config", "--json"))["challenge"]
+    assert config["build"] == ["anchor", "build"]
+    assert config["artifacts"] == ["target/deploy/my_vault.so"]
 
 
 def test_solana_discovery(tmp_path):

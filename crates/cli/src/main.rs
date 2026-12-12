@@ -27,6 +27,8 @@ mod server;
 #[cfg(feature = "dev")]
 #[path = "../../testing/mod.rs"]
 mod testing;
+#[path = "../../core/workspace.rs"]
+mod workspace;
 #[cfg(feature = "dev")]
 #[derive(Parser)]
 #[command(
@@ -69,6 +71,9 @@ enum Action {
         /// Add missing files without prompting
         #[arg(long, short)]
         yes: bool,
+        /// List proposed additions without prompting or writing files
+        #[arg(long, conflicts_with = "yes")]
+        dry_run: bool,
     },
     /// Run a local challenge with automatic setup
     Run {
@@ -203,16 +208,39 @@ async fn execute(a: Cli) -> Result<Value> {
     let cwd = std::env::current_dir()?;
     match &a.cmd {
         Action::New { name, chain } => {
-            let created = project::scaffold(&cwd.join(name), chain, false, true)?;
+            let created = project::scaffold(&cwd.join(name), chain, project::Scaffold::New)?;
             let next = format!("cd \"{}\" && chainpit run", name.display());
             return Ok(json!({"created":created,"next":next}));
         }
-        Action::Init { chain, yes } => {
-            let chain = match chain {
-                Some(c) => c.clone(),
-                None => project::detect(&cwd)?,
+        Action::Init {
+            chain,
+            yes,
+            dry_run,
+        } => {
+            use project::Scaffold;
+            let existing = cwd.join("chainpit.toml");
+            let chain = if existing.is_file() {
+                let actual = Project::load(existing, true)?.cfg.chain;
+                ensure!(
+                    chain.as_ref().is_none_or(|requested| *requested == actual),
+                    "chainpit.toml already selects {actual}. Omit --chain or edit the file first."
+                );
+                actual
+            } else if let Some(c) = chain {
+                c.clone()
+            } else {
+                project::detect(&cwd)?
             };
-            let created = project::scaffold(&cwd, &chain, true, *yes)?;
+            if *dry_run {
+                let planned = project::scaffold(&cwd, &chain, Scaffold::Preview)?;
+                return Ok(json!({"planned": planned, "chain":chain}));
+            }
+            let mode = if *yes {
+                Scaffold::Add
+            } else {
+                Scaffold::Prompt
+            };
+            let created = project::scaffold(&cwd, &chain, mode)?;
             return Ok(json!({"created":created,"chain":chain}));
         }
         Action::Chains => {

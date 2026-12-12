@@ -13,9 +13,10 @@ chainpit run --watch
 5. Run `chainpit check`, then `chainpit test` and [package](deployment.md).
 
 For an existing project run `chainpit init` at its root. Review the additions.
-Use `--chain` when automatic detection is ambiguous and `--yes` for CI.
-Initialization preserves existing files. It adds launcher metadata, schema,
-ignore rules and Compose when missing. Supply the project's own tests.
+Use `chainpit init --dry-run --json` to preview the chain and file list in CI,
+then `chainpit init --yes` to add them. Use `--chain` for ambiguous manifests.
+An existing chainpit.toml determines the chain. Init adds missing metadata,
+schema, ignore rules and Compose. It preserves author files and tests.
 
 The Aptos example uses Move.toml and sources/challenge.move. For NEAR,
 Polkadot, Solana and Cosmos edit src/lib.rs, deploy.py and verify.py. Run Cargo once with network

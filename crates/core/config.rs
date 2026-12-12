@@ -68,6 +68,37 @@ pub struct Config {
     pub accounts: BTreeMap<String, Account>,
     #[serde(default)]
     pub challenge: Challenge,
+    /// Author-defined values available to Python hooks as ctx.settings.
+    #[serde(
+        default,
+        deserialize_with = "settings",
+        skip_serializing_if = "BTreeMap::is_empty"
+    )]
+    pub settings: BTreeMap<String, serde_json::Value>,
+}
+
+// Preserve the same values across TOML, JSON and Python, including nested tables.
+fn settings<'de, D: serde::Deserializer<'de>>(
+    input: D,
+) -> Result<BTreeMap<String, serde_json::Value>, D::Error> {
+    fn normalize(value: &mut toml::Value) -> Result<(), &'static str> {
+        match value {
+            toml::Value::Datetime(date) => *value = toml::Value::String(date.to_string()),
+            toml::Value::Float(f) if !f.is_finite() => return Err("use a finite number"),
+            toml::Value::Table(t) => t.iter_mut().try_for_each(|(_, v)| normalize(v))?,
+            toml::Value::Array(a) => a.iter_mut().try_for_each(normalize)?,
+            _ => {}
+        }
+        Ok(())
+    }
+    use serde::de::Error;
+    toml::Table::deserialize(input)?
+        .into_iter()
+        .map(|(key, mut value)| {
+            normalize(&mut value).map_err(|e| D::Error::custom(format!("settings.{key}: {e}")))?;
+            Ok((key, serde_json::to_value(value).map_err(D::Error::custom)?))
+        })
+        .collect()
 }
 #[derive(Serialize, Deserialize, JsonSchema, Clone, Debug)]
 #[serde(default, deny_unknown_fields)]
@@ -222,64 +253,6 @@ fn discover_package(root: &Path, chain: &str, challenge: &mut Challenge) -> Resu
     Ok(())
 }
 
-fn discover_cargo(root: &Path, chain: &str, challenge: &mut Challenge) -> Result<()> {
-    if !challenge.build.is_empty() || !challenge.artifacts.is_empty() {
-        return Ok(());
-    }
-    let path = root.join("Cargo.toml");
-    if !path.is_file() {
-        return Ok(());
-    }
-    let manifest: toml::Value = toml::from_str(&fs::read_to_string(&path)?)
-        .with_context(|| format!("Invalid {}", path.display()))?;
-    let Some(lib) = manifest.get("lib") else {
-        return Ok(());
-    };
-    if !lib
-        .get("crate-type")
-        .and_then(|v| v.as_array())
-        .is_some_and(|types| types.iter().any(|v| v.as_str() == Some("cdylib")))
-    {
-        return Ok(());
-    }
-    let name = lib
-        .get("name")
-        .or_else(|| manifest.get("package")?.get("name"))
-        .and_then(|v| v.as_str())
-        .context("Set package.name or lib.name in Cargo.toml")?
-        .replace('-', "_");
-    ensure!(
-        !name.is_empty() && name.chars().all(|c| c == '_' || c.is_alphanumeric()),
-        "Invalid library name in Cargo.toml"
-    );
-    if chain == "solana" && crate::project::tool("cargo-build-sbf").is_file() {
-        challenge.build = vec!["cargo".into(), "build-sbf".into()];
-        challenge.artifacts.push(format!("target/deploy/{name}.so"));
-        return Ok(());
-    }
-    let (target, extension) = if chain == "solana" {
-        ("sbpf-solana-solana", "so")
-    } else {
-        ("wasm32-unknown-unknown", "wasm")
-    };
-    challenge.build = [
-        "cargo",
-        "build",
-        "--lib",
-        "--release",
-        "--target",
-        target,
-        "--target-dir",
-        "target",
-    ]
-    .map(String::from)
-    .into();
-    challenge
-        .artifacts
-        .push(format!("target/{target}/release/{name}.{extension}"));
-    Ok(())
-}
-
 fn discover_move(root: &Path, include: &mut Vec<String>) -> Result<()> {
     fn collect(root: &Path, dir: &Path, files: &mut Vec<String>) -> Result<()> {
         for entry in fs::read_dir(dir)? {
@@ -343,6 +316,7 @@ impl Project {
         );
         if defaults {
             cfg.objective = None;
+            cfg.settings.clear();
             cfg.instance = Instance::default();
             cfg.accounts.clear();
             cfg.network = Network::default();
@@ -394,7 +368,7 @@ impl Project {
                 "cosmos" | "near" | "polkadot" | "solana"
             )
         {
-            discover_cargo(&root, &cfg.chain, c)?;
+            crate::workspace::discover(&root, &cfg.chain, c)?;
         }
         if !defaults && matches!(cfg.chain.as_str(), "starknet" | "sui") {
             discover_package(&root, &cfg.chain, c)?;

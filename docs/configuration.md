@@ -73,6 +73,24 @@ Bitcoin and TON configure the player only. Their setup wallets belong to
 the simulator. Cosmos adds validator stake outside the spendable allocation.
 Starknet allocations apply to STRK. Network fees and native minimums still apply.
 
+## Author settings
+
+Keep challenge-specific constants in `[settings]`. Tables, arrays, strings,
+booleans and finite numbers pass through to Python. Dates become ISO strings.
+
+```toml
+name = "Two pools"
+chain = "evm"
+
+[settings.pool]
+amounts = [7, 11]
+enabled = true
+```
+
+Read `ctx.settings["pool"]["amounts"]` in setup, tests, the shell or verify.py.
+These values ship with the image. Keep secrets out of the file. Only publish
+player-facing fields with `ctx.publish()`.
+
 ## Setup
 
 - `network.fixture` loads an Anvil state file or a strict Surfpool snapshot. Supply all Solana account values offline. Remote references are rejected.
@@ -82,8 +100,8 @@ Starknet allocations apply to STRK. Network fees and native minimums still apply
 - `challenge.include` lists extra project files required by setup, such as local Python modules.
 - `challenge.build` runs a trusted argument list such as `["anchor", "build"]` from the project root before deployment. EVM then runs Forge. Packaged servers skip compilation.
 - `challenge.artifacts` lists required build outputs to copy into the image. For example, `["target/deploy/hello.so"]`. Load them from the same relative paths in your deployment hook.
-- For NEAR, Cosmos and Polkadot, a Cargo library declaring `crate-type = ["cdylib"]` selects Cargo and its release Wasm file automatically. Set build and artifacts explicitly for a workspace or custom compiler.
-- Solana cdylib projects use `cargo build-sbf` when installed, otherwise Cargo with the `sbpf-solana-solana` target. Only the program .so goes into the image. For Anchor workspaces set build and artifacts explicitly.
+- NEAR, Cosmos and Polkadot discover a single cdylib and its release Wasm. Workspaces use offline Cargo metadata to select the member package. For multiple cdylibs set build and artifacts explicitly.
+- Solana cdylibs use `anchor build` with Anchor.toml, otherwise `cargo build-sbf` when installed or Cargo targeting `sbpf-solana-solana`. Only the compiled program goes into the image.
 - Scarb projects with a Starknet target build offline. Enable both Sierra and CASM. Set `challenge.contract` to override the default Cairo name `Challenge`.
 - Sui projects build Move bytecode. Set `challenge.contract` to override the default module `practice`. List build and artifacts explicitly for multiple modules.
 - TON discovers contracts/Challenge.tolk with build.cjs and exports build/Challenge.boc. For Tact or Blueprint, set the build command and artifact paths explicitly.

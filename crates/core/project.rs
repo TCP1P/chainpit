@@ -85,7 +85,6 @@ pub fn py_command(p: &Project, dir: &Path) -> Result<Command> {
 }
 #[cfg(feature = "dev")]
 pub fn detect(root: &Path) -> Result<String> {
-    let cargo = fs::read_to_string(root.join("Cargo.toml")).unwrap_or_default();
     let mv = fs::read_to_string(root.join("Move.toml"))
         .unwrap_or_default()
         .to_lowercase();
@@ -104,19 +103,7 @@ pub fn detect(root: &Path) -> Result<String> {
     if root.join("contracts/Challenge.tolk").is_file() && !options.contains(&"ton") {
         options.push("ton");
     }
-    for (k, token) in [
-        ("near", "near-sdk"),
-        ("cosmos", "cosmwasm-std"),
-        ("polkadot", "pallet-revive"),
-        ("polkadot", "pallet-contracts-uapi"),
-        ("solana", "pinocchio"),
-        ("solana", "solana-program"),
-        ("solana", "anchor-lang"),
-    ] {
-        if cargo.contains(token) && !options.contains(&k) {
-            options.push(k)
-        }
-    }
+    crate::workspace::detect(root, &mut options)?;
     for k in ["sui", "aptos"] {
         if mv.contains(k) {
             options.push(k)
@@ -141,7 +128,16 @@ pub fn image_name(root: &Path, chain: &str) -> String {
     format!("chainpit-{chain}-{slug}:local")
 }
 #[cfg(feature = "dev")]
-pub fn scaffold(root: &Path, chain: &str, init: bool, yes: bool) -> Result<Vec<String>> {
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Scaffold {
+    New,
+    Preview,
+    Prompt,
+    Add,
+}
+#[cfg(feature = "dev")]
+pub fn scaffold(root: &Path, chain: &str, mode: Scaffold) -> Result<Vec<String>> {
+    let init = mode != Scaffold::New;
     ensure!(
         CHAINS.iter().any(|a| a.0 == chain),
         "Unknown chain: {chain}"
@@ -212,13 +208,16 @@ pub fn scaffold(root: &Path, chain: &str, init: bool, yes: bool) -> Result<Vec<S
     }
     files.retain(|(n, _)| !root.join(n).exists());
     let list = files.iter().map(|(n, _)| n.to_string()).collect::<Vec<_>>();
+    if mode == Scaffold::Preview {
+        return Ok(list);
+    }
     if init && !list.is_empty() {
         eprintln!(
             "Add {} in {}. Existing files are preserved.",
             list.join(", "),
             root.display()
         );
-        if !yes {
+        if mode == Scaffold::Prompt {
             use std::io::IsTerminal;
             ensure!(
                 std::io::stdin().is_terminal(),
@@ -351,11 +350,11 @@ mod tests {
         fs::write(r.join("foundry.toml"), "").unwrap();
         fs::write(r.join("compose.yaml"), "author").unwrap();
         let chain = detect(r).unwrap();
-        scaffold(r, &chain, true, true).unwrap();
+        scaffold(r, &chain, Scaffold::Add).unwrap();
         assert_eq!(
             fs::read_to_string(r.join("compose.yaml")).unwrap(),
             "author"
         );
-        assert!(scaffold(r, &chain, true, true).unwrap().is_empty());
+        assert!(scaffold(r, &chain, Scaffold::Add).unwrap().is_empty());
     }
 }

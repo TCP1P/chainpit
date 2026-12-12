@@ -1,0 +1,36 @@
+# Architecture
+
+One Compose service hosts one challenge. Each active session owns a temporary
+directory, a simulator process and a random RPC URL. Restarting the service
+discards instances. The launcher indexes each node by session and by RPC ID.
+Requests lock only the selected node after lookup. No database is required.
+
+1. The CLI loads the nearest project and invokes Forge, Cargo, Scarb, Sui or an explicit build command.
+2. The launcher allocates local ports and starts the selected engine.
+3. The adapter waits for readiness and funds the sandbox. Optional Python setup runs once.
+4. Rust verifies the initial state and exposes player data only when ready.
+5. Stop, expiry or shutdown ends the simulator and releases temporary storage.
+
+## HTTP interface
+
+| Method and route | Purpose |
+|---|---|
+| GET / | Browser client |
+| GET /health | Service readiness |
+| GET /api/status | Session, proof challenge and current instance |
+| POST /api/start | Submit a proof nonce and launch |
+| POST /api/flag | Check authoritative completion |
+| POST /api/stop | End the current instance |
+| POST /rpc/{id} | Chain-specific JSON-RPC |
+| GET or POST /rpc/{id}/v1/... | Selected Aptos REST operations |
+
+Use the same session cookie and `X-Chainpit: 1` for actions. Send JSON objects.
+The browser computes the proof automatically. Development launches one local
+instance immediately and skips proof of work.
+
+Status includes the public objective and lifetime in seconds. While a launch
+is pending, poll status for `stage` (compiling, starting, initializing,
+deploying or verifying). A reload can resume this view. A successful watch
+rebuild replaces the displayed configuration and credentials together.
+
+See [chain limits](chains.md) and [trust boundaries](security.md).

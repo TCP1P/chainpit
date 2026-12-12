@@ -1,0 +1,9 @@
+[target.wasm32-unknown-unknown]
+rustflags = [
+    "-Ctarget-cpu=mvp",
+    "-Clink-arg=--import-memory",
+    "-Clink-arg=--max-memory=1048576",
+    "-Clink-arg=-zstack-size=65536",
+    "-Clink-arg=--compress-relocations",
+    "-Cstrip=symbols",
+]

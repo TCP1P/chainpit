@@ -1,0 +1,6 @@
+[package]
+name = "AptosChallenge"
+version = "1.0.0"
+
+[addresses]
+challenge = "_"

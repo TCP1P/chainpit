@@ -1,0 +1,633 @@
+"""Portable CLI acceptance tests. Each test owns an isolated project directory."""
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import pytest
+from revision import collect, validate_image
+
+cli = os.getenv("CHAINPIT_BIN", "chainpit")
+
+
+def test_revision_gate():
+    profile = json.loads(Path("docs/benchmarks.json").read_text())
+    reports = [
+        {
+            "source_sha256": "a" * 64,
+            "commit": "b" * 40,
+            "runtime_id": "sha256:" + "c" * 64,
+            "verified": True,
+            "benchmarked": True,
+            "measurements": sample,
+            "chain": sample["chain"],
+            "image_bytes": sample["image_bytes"],
+        }
+        for sample in profile["runs"]
+    ]
+    assert len(collect(reports)["adapters"]) == 10
+    first = reports[0]
+    args = (first["runtime_id"], first, first["chain"], first["commit"])
+    validate_image(*args)
+    with pytest.raises(ValueError, match="image ID"):
+        validate_image("sha256:" + "d" * 64, *args[1:])
+    with pytest.raises(ValueError, match="revision or chain"):
+        validate_image(*args[:3], "different")
+    with pytest.raises(ValueError, match="one result"):
+        collect(reports[:-1])
+    with pytest.raises(ValueError, match="one result"):
+        collect([first, *reports[:-1]])
+    with pytest.raises(ValueError, match="different revisions"):
+        collect([dict(first, source_sha256="changed"), *reports[1:]])
+    with pytest.raises(ValueError, match="Missing"):
+        collect([dict(first, benchmarked=False), *reports[1:]])
+
+
+def test_player_control_ids():
+    web = Path(__file__).resolve().parents[1] / "web"
+    html = (web / "index.html").read_text(encoding="utf-8")
+    ids = re.findall(r'\bid="([^"]+)"', html)
+    assert len(ids) == len(set(ids)), "An icon or field shadows another element"
+    for control in ["start", "verify", "restart", "stop", "probe"]:
+        assert re.search(rf'<button [^>]*id="{control}"', html)
+
+
+def test_machine_output(tmp_path):
+    failure = run(tmp_path, "--json", "check", "--typo", success=False)
+    assert "--typo" in json.loads(failure)["error"]
+    assert "\x1b" not in failure
+    assert run(tmp_path, "chains", "--quiet") == ""
+    assert len(json.loads(run(tmp_path, "chains", "--json", "--no-color"))) == 10
+
+
+def test_cli_discovery_and_global_flags(tmp_path):
+    run(tmp_path, "new", "practice", "--quiet")
+    root = tmp_path / "practice"
+    with (root / "chainpit.toml").open("a") as file:
+        file.write("\n[instance]\ntimeout = 600\n")
+    nested = root / "src"
+    flags = ["--json", "--no-color"]
+    resolved = json.loads(run(nested, *flags, "config"))
+    assert resolved["instance"]["timeout"] == 600
+    defaults = json.loads(run(nested, "config", "--default", *flags))
+    assert defaults["instance"]["timeout"] == 1800
+    override = ["--config", str(root / "chainpit.toml")]
+    assert json.loads(run(tmp_path, *override, "config", *flags)) == resolved
+    doctor = json.loads(run(tmp_path, "doctor", *override, *flags, "--verbose"))
+    assert set(doctor) >= {"anvil", "forge", "docker", "python"}
+    assert run(nested, "config", "--quiet") == ""
+    for command in [
+        "new",
+        "init",
+        "run",
+        "check",
+        "test",
+        "debug",
+        "shell",
+        "logs",
+        "status",
+        "reset",
+        "stop",
+        "config",
+        "build",
+        "doctor",
+        "bench",
+        "chains",
+    ]:
+        help_text = run(tmp_path, command, "--help", "--no-color")
+        assert "\x1b" not in help_text
+        for flag in (
+            "--help",
+            "--verbose",
+            "--quiet",
+            "--json",
+            "--config",
+            "--no-color",
+        ):
+            assert flag in help_text
+
+
+def test_editor_schema(tmp_path):
+    from jsonschema import Draft202012Validator
+
+    run(tmp_path, "new", "hello")
+    project = tmp_path / "hello"
+    schema = json.loads(run(project, "config", "--schema"))
+    assert schema == json.loads((project / ".chainpit.schema.json").read_text())
+    validator = Draft202012Validator(schema)
+    minimal = {"name": "Hello", "chain": "solana"}
+    assert validator.is_valid(minimal)
+    assert validator.is_valid(
+        minimal | {"settings": {"locks": [1, 2], "pool": {"rate": 4}}}
+    )
+    for invalid in [
+        {"name": " "},
+        {"chain": "unknown"},
+        {"instance": {"timeout": 0}},
+        {"instance": {"verify_timeout": 121}},
+        {"instance": {"max_instances": 1025}},
+        {"network": {"block_time": 0}},
+        {"accounts": {"player": {"balance": "missing"}}},
+        {"settings": "invalid"},
+    ]:
+        assert not validator.is_valid(minimal | invalid)
+
+
+def run(cwd, *args, success=True, stdin=None):
+    result = subprocess.run(
+        [cli, *args],
+        cwd=cwd,
+        text=True,
+        input=stdin,
+        capture_output=True,
+        timeout=180,
+        check=False,
+    )
+    assert (result.returncode == 0) == success, result.stderr + result.stdout
+    return result.stdout if success else result.stderr
+
+
+@pytest.mark.parametrize(
+    "chain",
+    [
+        "evm",
+        "solana",
+        "starknet",
+        "bitcoin",
+        "aptos",
+        "sui",
+        "cosmos",
+        "near",
+        "polkadot",
+        "ton",
+    ],
+)
+def test_generate(tmp_path, chain):
+    from jsonschema import validate
+
+    run(tmp_path, "new", "hello", "--chain", chain)
+    project = tmp_path / "hello"
+    schema = json.loads((project / ".chainpit.schema.json").read_text())
+    config = json.loads(run(project / "tests", "config", "--json"))
+    validate(config, schema)
+    assert config["chain"] == chain
+    assert config["objective"]
+    assert "exists" in run(tmp_path, "new", "hello", success=False)
+
+
+@pytest.mark.parametrize(
+    "chain,manifest,body",
+    [
+        ("evm", "foundry.toml", "[profile.default]"),
+        ("solana", "Anchor.toml", "[programs.localnet]"),
+        ("starknet", "Scarb.toml", "[package]"),
+        ("bitcoin", "bitcoin.conf", "regtest=1"),
+        ("aptos", "Move.toml", "[dependencies.AptosFramework]"),
+        ("sui", "Move.toml", "[dependencies.Sui]"),
+        ("cosmos", "Cargo.toml", "[dependencies.cosmwasm-std]"),
+        ("near", "Cargo.toml", "[dependencies.near-sdk]"),
+        ("polkadot", "Cargo.toml", "[dependencies.pallet-revive]"),
+        ("ton", "tact.config.json", "{}"),
+    ],
+)
+def test_init(tmp_path, chain, manifest, body):
+    (tmp_path / manifest).write_text(body)
+    (tmp_path / "deploy.py").write_text("# original")
+    preview = json.loads(run(tmp_path, "init", "--dry-run", "--json"))
+    assert preview["chain"] == chain
+    assert set(preview["planned"]) >= {"chainpit.toml", "compose.yaml"}
+    assert {p.name for p in tmp_path.iterdir()} == {manifest, "deploy.py"}
+    assert (
+        json.loads(run(tmp_path, "init", "--yes", "--json"))["created"]
+        == preview["planned"]
+    )
+    run(tmp_path, "init", "--yes")
+    assert (tmp_path / "deploy.py").read_text() == "# original"
+    assert (tmp_path / manifest).read_text() == body
+    config = json.loads(run(tmp_path, "config", "--json"))
+    assert config["objective"] is None
+    assert config["chain"] == chain
+    cfg = tmp_path / "chainpit.toml"
+    cfg.write_text(cfg.read_text() + "\n[instance]\ntimout=10")
+    assert "Did you mean timeout" in run(tmp_path, "config", success=False)
+
+
+def test_init_from_existing_config(tmp_path):
+    source = 'name = "Nonstandard layout"\nchain = "near"\n'
+    (tmp_path / "chainpit.toml").write_text(source)
+    assert "Would add" in run(tmp_path, "init", "--dry-run")
+    assert "already selects near" in run(
+        tmp_path, "init", "--chain", "evm", "--yes", success=False
+    )
+    assert not (tmp_path / "compose.yaml").exists()
+    run(tmp_path, "init", "--yes")
+    assert "chainpit-near-" in (tmp_path / "compose.yaml").read_text()
+    assert (tmp_path / "chainpit.toml").read_text() == source
+    assert not json.loads(run(tmp_path, "init", "--dry-run", "--json"))["planned"]
+
+
+def test_settings_round_trip(tmp_path):
+    path = tmp_path / "chainpit.toml"
+    path.write_text(
+        'name="Custom"\nchain="bitcoin"\n[settings]\n'
+        'schedule = [{start=2026-12-12, amount="20 sats", multiplier=1.25}]\n'
+    )
+    expected = {
+        "schedule": [{"start": "2026-12-12", "amount": "20 sats", "multiplier": 1.25}]
+    }
+    assert "settings" not in json.loads(run(tmp_path, "config", "--default", "--json"))
+    assert json.loads(run(tmp_path, "config", "--json"))["settings"] == expected
+    path.write_text(run(tmp_path, "config"))
+    assert json.loads(run(tmp_path, "config", "--json"))["settings"] == expected
+    path.write_text(path.read_text().replace("1.25", "inf"))
+    assert "settings.schedule" in run(tmp_path, "config", success=False)
+
+
+@pytest.mark.skipif(not shutil.which("forge"), reason="requires Foundry")
+def test_debug_revert_and_reset(tmp_path):
+    run(tmp_path, "new", "custom")
+    root = tmp_path / "custom"
+    cfg = root / "chainpit.toml"
+    with cfg.open("a") as file:
+        file.write(
+            "\n[settings.pool]\namounts = [7, 11]\nenabled = true\n"
+            '\n[challenge]\nbefore_deploy = ["first.py"]\n'
+        )
+    (root / "first.py").write_text(
+        "async def setup(ctx):\n"
+        "    from web3 import Web3\n"
+        "    assert ctx.native(Web3) is ctx.client\n"
+        "    assert ctx.settings['pool']['enabled']\n"
+        "    ctx.deploy('Challenge')\n"
+    )
+    (root / "src/Setup.sol").write_text(
+        "pragma solidity ^0.8.24;\n"
+        "contract Setup {\n"
+        "  error TooSmall(uint256 received, uint256 required);\n"
+        "  constructor(uint256 amount) { if (amount < 10) revert TooSmall(amount, 10); }\n"
+        "  function isSolved() external pure returns (bool) { return false; }\n"
+        "}\n"
+    )
+    script = root / "deploy.py"
+    failure = run(root, "check", success=False)
+    assert "Setup(uint256 amount) expects 1" in failure and "deploy.py" in failure
+    script.write_text(
+        "def deploy(ctx):\n    return ctx.deploy('Setup', ctx.settings['pool']['amounts'][0])\n"
+    )
+    server = subprocess.Popen(
+        [cli, "debug", "--port", "0"],
+        cwd=root,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+    )
+    try:
+        control = root / ".chainpit/control.json"
+        for _ in range(240):
+            if control.exists():
+                break
+            assert server.poll() is None, run(root, "logs")
+            time.sleep(0.25)
+        assert control.exists()
+        logs = run(root, "logs")
+        assert "ContractCustomError" in logs
+        assert "TooSmall(received=7, required=10)" in logs
+        assert len(json.loads(run(root, "logs", "--receipts", "--json"))) == 1
+        assert "[7, 11]" in run(
+            root, "shell", stdin="print(ctx.settings['pool']['amounts'])\n"
+        )
+        script.write_text(script.read_text().replace("[0]", "[1]"))
+        fresh = json.loads(run(root, "reset", "--json"))
+        assert fresh["target"] and "settings" not in fresh
+        assert len(json.loads(run(root, "logs", "--receipts", "--json"))) == 2
+    finally:
+        if server.poll() is None:
+            if control.exists():
+                run(root, "stop")
+            else:
+                server.terminate()
+            server.wait(timeout=15)
+
+
+@pytest.mark.skipif(not shutil.which("forge"), reason="requires Foundry")
+def test_evm_snapshot_isolation(tmp_path):
+    run(tmp_path, "new", "snapshots")
+    project = tmp_path / "snapshots"
+    (project / "tests/test_challenge.py").write_text(
+        "import pytest\n"
+        "identities = set()\n"
+        "@pytest.mark.parametrize('iteration', range(3))\n"
+        "def test_restore(challenge, iteration):\n"
+        "    identities.add(challenge.player.address)\n"
+        "    assert len(identities) == 1\n"
+        "    assert not challenge.is_solved()\n"
+        "    assert not challenge.state['published']\n"
+        "    challenge.publish('iteration', str(iteration))\n"
+        "    challenge.transact(challenge.contract('Setup').functions.finish())\n"
+        "    assert challenge.is_solved()\n"
+    )
+    run(project, "test")
+
+
+@pytest.mark.skipif(not shutil.which("forge"), reason="requires Foundry")
+def test_author_build_and_verifier(tmp_path):
+    run(tmp_path, "new", "custom")
+    root = tmp_path / "custom"
+    with (root / "chainpit.toml").open("a") as config:
+        config.write(
+            f'\n[challenge]\nbuild = [{json.dumps(sys.executable)}, "build.py"]\n'
+            'artifacts = ["contract.txt"]\nverify = "verify.py"\n'
+        )
+    (root / "build.py").write_text(
+        "from pathlib import Path\nPath('contract.txt').write_text('Setup')\n"
+    )
+    verifier = root / "verify.py"
+    verifier.write_text(
+        "from pathlib import Path\n"
+        "async def verify(ctx):\n"
+        "    name = Path('contract.txt').read_text()\n"
+        "    return ctx.contract(name).functions.complete().call()\n"
+    )
+    run(root, "test", "-k", "completion")
+    verifier.write_text("def verify(ctx):\n    return 'true'\n")
+    assert "must return a boolean" in run(root, "check", success=False)
+    verifier.write_text("def verify(ctx):\n    return True\n")
+    assert "already solved" in run(root, "check", success=False)
+    with (root / "chainpit.toml").open("a") as config:
+        config.write("\n[instance]\nverify_timeout = 1\n")
+    verifier.write_text(
+        "def verify(ctx):\n    import time\n    time.sleep(5)\n    return True\n"
+    )
+    failure = run(root, "check", success=False)
+    assert "exceeded 1s" in failure and "instance.verify_timeout" in failure
+    (root / "build.py").write_text("raise SystemExit('build failed')")
+    assert "build failed" in run(root, "check", success=False)
+
+
+@pytest.mark.skipif(not shutil.which("forge"), reason="requires Foundry")
+def test_custom_setup_and_direct_pytest(tmp_path):
+    run(tmp_path, "new", "custom")
+    project = tmp_path / "custom"
+    with (project / "chainpit.toml").open("a") as config:
+        config.write('\n[accounts.player]\nbalance = "1.5 ether"\n')
+    (project / "deploy.py").write_text(
+        "async def deploy(ctx):\n"
+        "    alice = ctx.account('alice', balance='2 ether')\n"
+        "    ctx.publish('Alice', alice.address)\n"
+        "    ctx.deploy('Challenge', alias='practice')\n"
+        "    return ctx.deploy('Setup')\n"
+    )
+    with (project / "tests/test_challenge.py").open("a") as test:
+        test.write(
+            "\n\ndef test_custom_setup(challenge):\n"
+            "    assert challenge.balance('alice') == challenge.ether(2)\n"
+            "    assert challenge.state['published']['Alice'] == challenge.account('alice').address\n"
+            "    assert challenge.contract('practice').address != challenge.state['target']\n"
+        )
+    subprocess.run(
+        [sys.executable, "-m", "pytest", "-q", "-k", "custom_setup or player_balance"],
+        cwd=project,
+        timeout=180,
+        check=True,
+    )
+
+
+@pytest.mark.skipif(not shutil.which("forge"), reason="requires Foundry")
+def test_local_workflow(tmp_path):
+    run(tmp_path, "new", "hello")
+    root = tmp_path / "hello"
+    server = subprocess.Popen(
+        [cli, "run", "--watch", "--json", "--port", "0"],
+        cwd=root,
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        for _ in range(240):
+            if (root / ".chainpit/control.json").exists():
+                break
+            assert server.poll() is None
+            time.sleep(0.25)
+        control = json.loads((root / ".chainpit/control.json").read_text())
+        assert control["port"] > 0
+        assert server.stdout
+        ready = json.loads(server.stdout.readline())
+        assert ready["status"] == "ready" and ready["watch"]
+        assert ready["url"] == f"http://localhost:{control['port']}"
+        assert "player" not in ready and "rpc" not in ready
+        info = json.loads(run(root, "status", "--json"))
+        assert info["timeout"] == 1800
+        assert "finish()" in info["objective"]
+        assert info["instance"]["player"]["address"]
+        assert "receipts" not in info["instance"]
+        receipts = json.loads(run(root, "logs", "--receipts", "--json"))
+        assert len(receipts) == 1
+        receipt = receipts[0]
+        assert receipt["operation"] == "deploy"
+        assert receipt["contract"] == info["instance"]["target"]
+        assert receipt["block"] > 0 and receipt["gas_used"] > 0
+        assert receipt["transaction"] in run(root, "logs", "--receipts")
+        assert "10000000000000000000" in run(
+            root, "shell", stdin='print(ctx.balance("player"))\n'
+        )
+        refreshed = json.loads(run(root, "reset", "--json"))
+        assert refreshed["rpc"] != info["instance"]["rpc"]
+        source = root / "src/Setup.sol"
+        good = source.read_text()
+        source.write_text("bad input")
+        for _ in range(60):
+            if "Reload failed" in run(root, "logs"):
+                break
+            time.sleep(0.25)
+        assert "Reload failed" in run(root, "logs")
+        assert (
+            json.loads(run(root, "status", "--json"))["instance"]["rpc"]
+            == refreshed["rpc"]
+        )
+        source.write_text(good)
+        for _ in range(90):
+            if (
+                json.loads(run(root, "status", "--json"))["instance"]["rpc"]
+                != refreshed["rpc"]
+            ):
+                break
+            time.sleep(0.25)
+        else:
+            pytest.fail("Working code did not trigger a new deployment")
+    finally:
+        if server.poll() is None:
+            if (root / ".chainpit/control.json").exists():
+                run(root, "stop")
+            else:
+                server.terminate()
+            server.wait(timeout=15)
+
+
+@pytest.mark.skipif(not shutil.which("forge"), reason="requires Foundry")
+def test_native_deploy_and_release_gate(tmp_path):
+    run(tmp_path, "new", "rust")
+    root = tmp_path / "rust"
+    cfg = root / "chainpit.toml"
+    cfg.write_text(cfg.read_text() + "\n[challenge]\npython=false\n")
+    run(root, "check")
+    tests = root / "tests/test_challenge.py"
+    tests.write_text("def test_unfinished():\n    assert True\n")
+    assert "test_completion" in run(root, "build", "--release", success=False)
+    source = root / "src/Setup.sol"
+    source.write_text(source.read_text().replace("return complete", "return true"))
+    assert "already solved" in run(root, "check", success=False)
+
+
+def test_sui_discovery(tmp_path):
+    run(tmp_path, "new", "move", "--chain", "sui")
+    root = tmp_path / "move"
+    resolved = json.loads(run(root, "config", "--json"))["challenge"]
+    assert resolved["build"] == ["sui", "move", "build", "--skip-fetch-latest-git-deps"]
+    assert resolved["artifacts"] == ["build/challenge/bytecode_modules/practice.mv"]
+    assert resolved["deploy"] == "deploy.py"
+    assert resolved["verify"] == "verify.py"
+
+
+def test_tolk_discovery(tmp_path):
+    run(tmp_path, "new", "ton", "--chain", "ton")
+    root = tmp_path / "ton"
+    resolved = json.loads(run(root, "config", "--json"))["challenge"]
+    assert resolved["build"] == ["node", "build.cjs"]
+    assert resolved["artifacts"] == ["build/Challenge.boc"]
+    assert (root / "contracts/Challenge.tolk").is_file()
+    assert resolved["deploy"] == "deploy.py"
+    assert resolved["verify"] == "verify.py"
+
+
+def test_scarb_discovery(tmp_path):
+    run(tmp_path, "new", "cairo", "--chain", "starknet")
+    root = tmp_path / "cairo"
+    config = root / "chainpit.toml"
+    config.write_text(config.read_text() + '\n[challenge]\ncontract = "Vault"\n')
+    resolved = json.loads(run(root, "config", "--json"))["challenge"]
+    assert resolved["build"] == ["scarb", "--offline", "build"]
+    assert resolved["artifacts"] == [
+        "target/dev/challenge_Vault.contract_class.json",
+        "target/dev/challenge_Vault.compiled_contract_class.json",
+    ]
+    assert resolved["deploy"] == "deploy.py"
+    assert resolved["verify"] == "verify.py"
+    config.write_text(config.read_text().replace("Vault", "../Vault"))
+    assert "challenge.contract" in run(root, "config", success=False)
+
+
+@pytest.mark.parametrize("chain", ["near", "cosmos", "polkadot"])
+def test_cargo_inference_and_override(tmp_path, chain):
+    run(tmp_path, "new", chain, "--chain", chain)
+    root = tmp_path / chain
+    config = root / "chainpit.toml"
+    manifest = root / "Cargo.toml"
+    assert (root / ".cargo/config.toml").is_file()
+    assert (root / "Cargo.lock").is_file()
+    assert (root / "src/lib.rs").is_file()
+    manifest.write_text(manifest.read_text().replace('"challenge"', '"my-contract"'))
+    resolved = json.loads(run(root, "config", "--json"))["challenge"]
+    assert resolved["build"][:2] == ["cargo", "build"]
+    assert resolved["artifacts"] == [
+        "target/wasm32-unknown-unknown/release/my_contract.wasm"
+    ]
+    assert resolved["deploy"] == "deploy.py"
+    assert resolved["verify"] == "verify.py"
+    config.write_text(
+        config.read_text()
+        + '\n[challenge]\nbuild = ["custom-builder"]\nartifacts = ["local.wasm"]'
+    )
+    resolved = json.loads(run(root, "config", "--json"))["challenge"]
+    assert resolved["build"] == ["custom-builder"]
+    assert resolved["artifacts"] == ["local.wasm"]
+
+
+def test_cargo_workspace(tmp_path):
+    (tmp_path / "Cargo.toml").write_text(
+        '[workspace]\nmembers = ["contracts/*"]\nresolver = "2"\n'
+    )
+
+    def member(name):
+        folder = tmp_path / "contracts" / name
+        (folder / "src").mkdir(parents=True)
+        (folder / "src/lib.rs").write_text("")
+        (folder / "Cargo.toml").write_text(
+            f'[package]\nname="{name}"\nversion="1.0.0"\nedition="2021"\n'
+            '[lib]\ncrate-type=["cdylib", "rlib"]\n'
+            "# near-sdk is unrelated\n[dependencies]\n"
+            'sdk = { package="cosmwasm-std", version="2" }\n'
+        )
+
+    member("my-vault")
+    initial = set(tmp_path.rglob("*"))
+    assert json.loads(run(tmp_path, "init", "--dry-run", "--json"))["chain"] == "cosmos"
+    assert initial == set(tmp_path.rglob("*"))
+    run(tmp_path, "init", "--yes")
+    config = json.loads(run(tmp_path, "config", "--json"))["challenge"]
+    assert config["build"][-2:] == ["--package", "my-vault"]
+    assert config["artifacts"] == [
+        "target/wasm32-unknown-unknown/release/my_vault.wasm"
+    ]
+    member("my-pool")
+    assert "Multiple cdylib" in run(tmp_path, "config", success=False)
+    with (tmp_path / "chainpit.toml").open("a") as config_file:
+        config_file.write(
+            '\n[challenge]\nbuild = ["make"]\nartifacts = ["both.wasm"]\n'
+        )
+    assert json.loads(run(tmp_path, "config", "--json"))["challenge"]["build"] == [
+        "make"
+    ]
+
+
+def test_anchor_discovery(tmp_path):
+    (tmp_path / "Anchor.toml").write_text("[programs.localnet]")
+    (tmp_path / "Cargo.toml").write_text('[workspace]\nmembers = ["programs/*"]\n')
+    member = tmp_path / "programs" / "vault"
+    (member / "src").mkdir(parents=True)
+    (member / "src/lib.rs").write_text("")
+    (member / "Cargo.toml").write_text(
+        '[package]\nname="vault"\nversion="1.0.0"\n'
+        '[lib]\nname="my_vault"\ncrate-type=["cdylib","lib"]\n'
+    )
+    run(tmp_path, "init", "--yes")
+    config = json.loads(run(tmp_path, "config", "--json"))["challenge"]
+    assert config["build"] == ["anchor", "build"]
+    assert config["artifacts"] == ["target/deploy/my_vault.so"]
+
+
+def test_solana_discovery(tmp_path):
+    run(tmp_path, "new", "program", "--chain", "solana")
+    root = tmp_path / "program"
+    manifest = root / "Cargo.toml"
+    manifest.write_text(manifest.read_text().replace('"challenge"', '"my-program"'))
+    resolved = json.loads(run(root, "config", "--json"))["challenge"]
+    if shutil.which("cargo-build-sbf"):
+        assert resolved["build"] == ["cargo", "build-sbf"]
+        assert resolved["artifacts"] == ["target/deploy/my_program.so"]
+    else:
+        assert "sbpf-solana-solana" in resolved["build"]
+        assert resolved["artifacts"] == [
+            "target/sbpf-solana-solana/release/my_program.so"
+        ]
+    assert resolved["verify"] == "verify.py"
+
+
+def test_export_runtime_files_only(tmp_path):
+    run(tmp_path, "new", "offline", "--chain", "bitcoin")
+    root = tmp_path / "offline"
+    (root / ".env").write_text("local only")
+    export = tmp_path / "bundle"
+    result = json.loads(run(root, "build", "--export", str(export), "--json"))
+    assert Path(result["context"]) == export
+    assert not result["release"]
+    assert {item.name for item in export.iterdir()} == {
+        "Dockerfile",
+        "chainpit.toml",
+        "deploy.py",
+        "verify.py",
+    }
+    assert "exists" in run(root, "build", "--export", str(export), success=False)

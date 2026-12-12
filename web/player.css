@@ -1,0 +1,100 @@
+* { box-sizing: border-box }
+[hidden], .symbols { display: none !important }
+:root {
+  --muted: #adb1c4;
+  --line: #2b2d3d;
+  --accent: #b9a6ff;
+  --good: #61e5bb;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  color: #f4f5ff;
+  background: #0c0d14;
+  font: 15px/1.5 system-ui, sans-serif;
+}
+body { margin: 0; min-height: 100vh; background: radial-gradient(ellipse at 68% 0%, #1c193340, transparent 70%) }
+main, nav { width: min(1060px, 90%); margin: 0 auto }
+header { border-bottom: 1px solid var(--line) }
+nav, footer, .field, .manage, form div { display: flex; align-items: center; justify-content: space-between; gap: 12px }
+nav { height: 68px }
+strong, h2, button, small, .meta { display: flex; align-items: center; gap: 10px }
+strong { font-size: 21px; letter-spacing: -.7px }
+svg { flex: none; width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round }
+strong svg { width: 28px; height: 28px; color: var(--accent) }
+#environment, #chain, footer { color: var(--muted); font: 12px var(--mono); letter-spacing: .05em }
+.intro { padding: 36px 0 25px }
+#chain { color: var(--accent); font-weight: bold; text-transform: uppercase }
+#state { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: 13px }
+#state::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor }
+#state[data-tone="live"], [data-tone="success"], .copied { color: var(--good) }
+[data-tone="error"], #confirm { color: #ff99a9 }
+[data-tone="warn"], #remaining.urgent { color: #ffcd83 }
+h1, h2, p { margin: 0; overflow-wrap: anywhere }
+h1 { font-size: clamp(30px, 4vw, 42px); letter-spacing: -.045em; line-height: 1.15; margin: 9px 0 }
+h2 { font-size: 17px; letter-spacing: -.025em; line-height: 1.3 }
+h2 svg { color: var(--accent); width: 20px; height: 20px }
+p { color: var(--muted) }
+.panel, dialog { background: #151722; border: 1px solid var(--line); border-radius: 16px; padding: 24px }
+.workspace { display: grid; align-items: start; grid-template-columns: minmax(0, 1fr) minmax(310px, 34%); gap: 20px }
+.launch { display: flex; align-items: center; flex-direction: row-reverse; justify-content: space-between; min-height: 302px; overflow: hidden; position: relative; background: linear-gradient(115deg,#161724 35%,#211c3c) }
+.art { width: 43%; display: grid; place-items: center; background-image: radial-gradient(#aaaaff39 1px, transparent 1px); background-size: 16px 16px }
+.art svg { width: min(100%, 335px); height: auto; stroke: #ded2ff; stroke-width: 1.15; filter: drop-shadow(0 15px 24px #5646aa40) }
+.intro-copy { padding: 12px; max-width: 480px; flex: 1 }
+.intro-copy h2 { font-size: 24px }
+.intro-copy p, dialog p { margin: 12px 0 22px }
+.intro-copy button { padding-inline: 22px }
+.intro-copy button span { font-size: 20px }
+button { cursor: pointer; justify-content: center; border: 1px solid var(--line); border-radius: 9px; min-height: 38px; padding: 7px 13px; color: #dbddea; background: #1b1d2a; font: 600 14px system-ui, sans-serif }
+button:hover { background: #282a3c; border-color: #535475 }
+button:focus-visible { outline: 3px solid #c6b6ff; outline-offset: 3px }
+button:disabled { opacity: .6; cursor: progress }
+.primary { background: var(--accent); color: #1e1433; border: 0; min-height: 46px; font-size: 15px; font-weight: 700 }
+.primary:hover { background: #cebeff }
+.connection h2 { padding-bottom: 6px }
+.field { padding: 14px 0; border-bottom: 1px solid var(--line) }
+.field > div { min-width: 0 }
+.label, small { color: var(--muted); font-size: 13px }
+code { display: block; font: 14px/1.55 var(--mono); overflow-wrap: anywhere; margin-top: 3px }
+.field button { width: 38px; flex: none; padding: 0 }
+small { padding-top: 18px; gap: 7px }
+small svg { width: 16px }
+aside { display: grid; gap: 16px; min-width: 0 }
+time { display: block; font: 600 36px/1.25 var(--mono); margin: 12px 0; letter-spacing: -.04em }
+progress { display: block; appearance: none; width: 100%; height: 5px; background: var(--line); border: none; border-radius: 8px; overflow: hidden; color: var(--accent) }
+progress::-webkit-progress-bar { background: var(--line) }
+progress::-webkit-progress-value { background: currentColor }
+progress::-moz-progress-bar { background: currentColor }
+#lifetime { color: var(--good); margin-bottom: 24px }
+.urgent + #lifetime { color: #ffcd83 }
+#verify { width: 100% }
+.manage { margin-top: 14px }
+.manage button { flex: 1 }
+#stop:hover { border-color: #c77388; color: #ff99a9 }
+.guide p, #result, #notice { margin-top: 10px; font-size: 14px; overflow-wrap: anywhere }
+#result:empty, #notice:empty { display: none }
+#example .field, #result .field { border: 0; background: #0f1019; border-radius: 9px; padding: 10px; margin-top: 12px }
+#example code { font-size: 13px }
+#example button { width: 32px; min-height: 32px }
+#probe { width: 100%; margin-top: 14px }
+#probe-result:empty { display: none }
+#notice { padding: 14px; border: 1px solid var(--line); border-radius: 12px }
+footer { padding: 24px 0; font-size: 12px; letter-spacing: 0 }
+dialog { max-width: min(420px,90vw); color: inherit }
+dialog::backdrop { background: #03030ad9 }
+form div { justify-content: end }
+@media (max-width: 760px) {
+  .workspace { grid-template-columns: minmax(0, 1fr); gap: 14px }
+  aside { display: contents }
+  .controls { grid-row: 1; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px }
+  .controls time { font-size: 25px; margin: 0 }
+  #lifetime, #verify, #result, .manage { grid-column: 1/-1; margin: 0 }
+  .intro { padding: 22px 0 18px }
+  nav { height: 58px }
+  .panel { padding: 17px }
+  .launch { flex-direction: column }
+  .art { width: 100% }
+  .art svg { width: 200px }
+  .intro-copy { padding: 8px }
+  .intro-copy button { width: 100% }
+  .field { gap: 8px }
+  code { font-size: 13px }
+  footer { font-size: 11px }
+}

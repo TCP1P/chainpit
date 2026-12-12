@@ -1,0 +1,89 @@
+name: Release
+on:
+  push:
+    tags: ['v*.*.*']
+permissions:
+  contents: read
+jobs:
+  validate:
+    uses: ./.github/workflows/ci.yml
+  adapters:
+    uses: ./.github/workflows/integration.yml
+  distribution:
+    needs: validate
+    uses: ./.github/workflows/distribution.yml
+  evidence:
+    needs: adapters
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: measurements-*
+          merge-multiple: true
+          path: reports
+      - run: python tests/revision.py collect reports/*.json > verification.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: verification
+          path: verification.json
+  images:
+    needs: [evidence, distribution]
+    runs-on: ubuntu-latest
+    permissions:
+      packages: write
+      contents: read
+    strategy:
+      matrix:
+        chain: [evm, solana, bitcoin, starknet, ton, near, cosmos, polkadot, sui, aptos]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: runtime-${{ matrix.chain }}
+          path: candidate
+      - env:
+          TOKEN: ${{ github.token }}
+          CHAIN: ${{ matrix.chain }}
+        run: |
+          tag="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/chainpit-$CHAIN:${GITHUB_REF_NAME#v}"
+          python tests/revision.py restore candidate "$CHAIN" "$tag"
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$tag"
+  pypi:
+    needs: images
+    environment: pypi
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: python
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1
+        with:
+          skip-existing: true
+      - run: python .github/scripts/verify_pypi.py "${GITHUB_REF_NAME#v}"
+  github:
+    needs: pypi
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: '{chainpit-bundle,verification}'
+          merge-multiple: true
+          path: release
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd release
+          sha256sum --strict --check SHA256SUMS
+          sha256sum verification.json >> SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes ./*

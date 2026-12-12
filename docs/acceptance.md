@@ -1,0 +1,23 @@
+# Chainpit acceptance
+
+The [hosted run for 8bad317](https://github.com/TCP1P/chainpit/actions/runs/48964715223)
+passed all 15 jobs. Consult the [draft checks](https://github.com/TCP1P/chainpit/pull/1/checks)
+for later revisions. The matrix uses disposable practice challenges.
+
+| Plan | Evidence | Scope |
+|---|---|---|
+| 1–2 · Authoring | Ten generated projects and ten edited imports passed init, release and Compose. Native Forge Counter retained its tests and passed two-player Compose. | Preview additions with `init --dry-run`. Multiple cdylibs need explicit build settings. |
+| 3 · Configuration | Schema, exact allocations, custom builds, ordered hooks, nested settings and verifier tests | Offline engine fixtures cover Anvil and Surfpool. See [configuration](configuration.md). |
+| 4 · SDK | Native balances, signed deployments or payments and async verification. Windows EVM wheel tests passed on Python 3.11–3.13. | [SDK](sdk.md) lists native clients and RPC fallbacks. |
+| 5–6 · CLI | All 16 commands expose global flags. Tests cover config discovery, a failed constructor, decoded custom revert, retained shell and receipts, reset and watch recovery. | Decode requires a matching ABI and revert data. |
+| 7 · Testing | All ten engines rejected release with a test that left the instance unsolved. | Automining Anvil restores snapshots. Other modes start fresh nodes. |
+| 8 · Engines | Nine offline deployments and one Bitcoin payment with a required memo | Non-EVM adapters remain [experimental](chains.md). |
+| 9 · Player | Chromium passed connection, restoration, signed completion, flag and stop at 1280×720 and 375×812 for all ten chains. EVM also passed retry, capacity and expiry. | Verify event-specific objectives and completion conditions separately. |
+| 9 · Isolation | Ten two-player runs covered independent state, stop, replacement and expiry. Five concurrent EVM players completed through one Compose service. | Repeat under the event's expected traffic. |
+| 10 · Resources | [Local measurements](deployment.md) cover all ten engines at 0/1/5, process CPU, memory, temporary disk, startup, cleanup and image size. | Size the event host with its actual contracts. |
+| 11 · Maintenance | Windows just ci and hosted Linux validation passed. A clean copy passed setup and the EVM template. | See [development](development.md) for reproduction. |
+| 12–14 · Delivery | Hosted Windows, Ubuntu and macOS installation tests passed. The Ubuntu binary required glibc 2.39. Its static replacement passed local Debian Bookworm checks. | No GitHub release, GHCR upload or PyPI publication. [Release](release.md) requires separate approval. |
+
+The [benchmark snapshot](benchmarks.json) matches commit `84fe330` after
+normalizing Windows line endings in tests/lifecycle.py. Bitcoin timed out
+during one fixture startup and passed a full rerun with unchanged settings.

@@ -1,0 +1,10 @@
+services:
+  challenge:
+    image: __IMAGE__
+    init: true
+    ports:
+      - "${PORT:-8080}:8080"
+    environment:
+      FLAG: ${FLAG:?Set FLAG for this challenge}
+    restart: unless-stopped
+    stop_grace_period: 15s

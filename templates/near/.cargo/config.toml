@@ -1,0 +1,3 @@
+# Keep the module compatible with NEAR Sandbox's Wasm validator.
+[target.wasm32-unknown-unknown]
+rustflags = ["-Ctarget-cpu=mvp", "-Ctarget-feature=+sign-ext", "-Clink-arg=--compress-relocations", "-Cstrip=symbols"]

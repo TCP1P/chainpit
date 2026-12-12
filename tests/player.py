@@ -3,6 +3,8 @@
 import hashlib
 import os
 import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
 from itertools import count
 
 import requests
@@ -58,20 +60,40 @@ def finish(base, info):
     assert receipt.status == 1
 
 
+def play(base, count):
+    """Run a group of independent players against one disposable Compose service."""
+
+    def stop(user):
+        user.post(base + "/api/stop", json={}, timeout=15).raise_for_status()
+        user.close()
+
+    with ThreadPoolExecutor(max_workers=count) as pool:
+        started = time.monotonic()
+        launches = [pool.submit(launch, base) for _ in range(count)]
+        try:
+            sessions = [job.result() for job in launches]
+            ready = time.monotonic()
+            assert len({info["rpc"] for _, info in sessions}) == count
+            assert len({info["player"]["address"] for _, info in sessions}) == count
+            users = [user for user, _ in sessions]
+            assert not any(pool.map(lambda user: flag(base, user)["solved"], users))
+            # Hold one player back to check its state after all other transactions.
+            list(pool.map(lambda pair: finish(base, pair[1]), sessions[:-1]))
+            flags = list(pool.map(lambda user: flag(base, user)["flag"], users))
+            assert flags == [os.environ["FLAG"]] * (count - 1) + [None]
+            last, info = sessions[-1]
+            finish(base, info)
+            assert flag(base, last)["flag"] == os.environ["FLAG"]
+            done = time.monotonic()
+        finally:
+            for job in launches:
+                if job.exception() is None:
+                    stop(job.result()[0])
+        print(
+            f"{count} players passed · startup {ready - started:.2f}s · "
+            f"transactions and checks {done - ready:.2f}s · cleanup {time.monotonic() - done:.2f}s"
+        )
+
+
 if __name__ == "__main__":
-    base = sys.argv[1]
-    first, info = launch(base)
-    users = [first]
-    try:
-        second, other = launch(base)
-        users.append(second)
-        assert info["rpc"] != other["rpc"]
-        assert info["player"]["address"] != other["player"]["address"]
-        assert not flag(base, first)["solved"]
-        finish(base, info)
-        assert flag(base, first)["flag"] == os.environ["FLAG"]
-        assert not flag(base, second)["solved"]
-        print("Two independent instances, signed transaction and completion verified.")
-    finally:
-        for user in users:
-            user.post(base + "/api/stop", json={}, timeout=15).raise_for_status()
+    play(sys.argv[1], 5)

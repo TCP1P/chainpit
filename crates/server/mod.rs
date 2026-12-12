@@ -18,12 +18,37 @@ use tokio::sync::{Mutex, RwLock, Semaphore};
 type Slot = Arc<RwLock<Node>>;
 type Reply = Result<Json<Value>, (StatusCode, String)>;
 type App = Arc<Service>;
+// Both indexes change under the same lock. RPC reads need only the target node.
+#[derive(Default)]
+struct Slots {
+    sessions: HashMap<String, String>,
+    routes: HashMap<String, Slot>,
+}
+
+impl Slots {
+    fn get(&self, session: &str) -> Option<&Slot> {
+        self.routes.get(self.sessions.get(session)?)
+    }
+
+    fn remove(&mut self, session: &str) -> Option<Slot> {
+        self.routes.remove(&self.sessions.remove(session)?)
+    }
+
+    fn insert(&mut self, session: String, node: Node) -> Option<Slot> {
+        let previous = self.remove(&session);
+        self.sessions.insert(session, node.id.clone());
+        self.routes
+            .insert(node.id.clone(), Arc::new(RwLock::new(node)));
+        previous
+    }
+}
+
 struct Service {
     p: Project,
     out: PathBuf,
     production: bool,
     secret: String,
-    slots: Mutex<HashMap<String, Slot>>,
+    slots: Mutex<Slots>,
     pending: Mutex<HashMap<String, Arc<Progress>>>,
     rpc_capacity: Semaphore,
     stop: tokio::sync::Notify,
@@ -144,13 +169,13 @@ async fn action(
     {
         let mut pending = a.pending.lock().await;
         let slots = a.slots.lock().await;
-        if pending.contains_key(&key) || slots.contains_key(&key) {
+        if pending.contains_key(&key) || slots.get(&key).is_some() {
             return Err(error(
                 StatusCode::CONFLICT,
                 "Your instance is already running or starting.",
             ));
         }
-        if slots.len() + pending.len() >= a.p.cfg.instance.max_instances {
+        if slots.sessions.len() + pending.len() >= a.p.cfg.instance.max_instances {
             return Err(error(
                 StatusCode::CONFLICT,
                 "All instances are in use. Try again shortly.",
@@ -170,7 +195,7 @@ async fn action(
         match result {
             Ok(n) => {
                 let info = n.public();
-                a.slots.lock().await.insert(key, Arc::new(RwLock::new(n)));
+                a.slots.lock().await.insert(key, n);
                 Ok(Json(info))
             }
             Err(e) => {
@@ -187,22 +212,24 @@ async fn action(
     .await
     .map_err(|_| error(StatusCode::INTERNAL_SERVER_ERROR, "Startup failed"))?
 }
+async fn route(a: &Service, id: &str) -> Option<tokio::sync::OwnedRwLockReadGuard<Node>> {
+    let slot = a.slots.lock().await.routes.get(id)?.clone();
+    let node = slot.read_owned().await;
+    (node.error.is_none() && node.birth.elapsed().as_secs() < node.ttl).then_some(node)
+}
+
 async fn rpc(State(a): State<App>, Path(id): Path<String>, Json(v): Json<Value>) -> Reply {
     let _permit = a
         .rpc_capacity
         .try_acquire()
         .map_err(|_| error(StatusCode::TOO_MANY_REQUESTS, "Busy"))?;
-    let entries: Vec<_> = a.slots.lock().await.values().cloned().collect();
-    for slot in entries {
-        let n = slot.read().await;
-        if n.id == id && n.error.is_none() && n.birth.elapsed().as_secs() < n.ttl {
-            return gateway::rpc(&n, v)
-                .await
-                .map(Json)
-                .map_err(|_| error(StatusCode::BAD_GATEWAY, "RPC unavailable"));
-        }
-    }
-    Err(error(StatusCode::NOT_FOUND, "No active instance"))
+    let n = route(&a, &id)
+        .await
+        .ok_or_else(|| error(StatusCode::NOT_FOUND, "No active instance"))?;
+    gateway::rpc(&n, v)
+        .await
+        .map(Json)
+        .map_err(|_| error(StatusCode::BAD_GATEWAY, "RPC unavailable"))
 }
 async fn aptos(
     State(a): State<App>,
@@ -241,53 +268,47 @@ async fn aptos(
     let Ok(_permit) = a.rpc_capacity.try_acquire() else {
         return StatusCode::TOO_MANY_REQUESTS.into_response();
     };
-    let slots: Vec<_> = a.slots.lock().await.values().cloned().collect();
-    for slot in slots {
-        let n = slot.read().await;
-        if n.chain != "aptos"
-            || n.id != id
-            || n.error.is_some()
-            || n.birth.elapsed().as_secs() >= n.ttl
-        {
-            continue;
-        }
-        let mut url = format!("{}/{path}", n.url);
-        if let Some(q) = req.uri().query() {
-            url.push('?');
-            url.push_str(q)
-        }
-        let mut request = n.client.request(req.method().clone(), url);
-        for name in [header::CONTENT_TYPE, header::ACCEPT] {
-            if let Some(v) = req.headers().get(&name) {
-                request = request.header(name, v);
-            }
-        }
-        let Ok(body) = axum::body::to_bytes(req.into_body(), 512 * 1024).await else {
-            return StatusCode::PAYLOAD_TOO_LARGE.into_response();
-        };
-        let Ok(mut res) = request.body(body).send().await else {
-            return StatusCode::BAD_GATEWAY.into_response();
-        };
-        let status = res.status();
-        let mut headers = HeaderMap::new();
-        for (k, v) in res.headers() {
-            if k == header::CONTENT_TYPE || k.as_str().starts_with("x-aptos-") {
-                headers.insert(k, v.clone());
-            }
-        }
-        let mut bytes = vec![];
-        loop {
-            match res.chunk().await {
-                Ok(Some(data)) if bytes.len() + data.len() <= 4 * 1024 * 1024 => {
-                    bytes.extend_from_slice(&data)
-                }
-                Ok(None) => break,
-                _ => return StatusCode::BAD_GATEWAY.into_response(),
-            }
-        }
-        return (status, headers, bytes).into_response();
+    let Some(n) = route(&a, &id).await else {
+        return bad();
+    };
+    if n.chain != "aptos" {
+        return bad();
     }
-    bad()
+    let mut url = format!("{}/{path}", n.url);
+    if let Some(q) = req.uri().query() {
+        url.push('?');
+        url.push_str(q)
+    }
+    let mut request = n.client.request(req.method().clone(), url);
+    for name in [header::CONTENT_TYPE, header::ACCEPT] {
+        if let Some(v) = req.headers().get(&name) {
+            request = request.header(name, v);
+        }
+    }
+    let Ok(body) = axum::body::to_bytes(req.into_body(), 512 * 1024).await else {
+        return StatusCode::PAYLOAD_TOO_LARGE.into_response();
+    };
+    let Ok(mut res) = request.body(body).send().await else {
+        return StatusCode::BAD_GATEWAY.into_response();
+    };
+    let status = res.status();
+    let mut headers = HeaderMap::new();
+    for (k, v) in res.headers() {
+        if k == header::CONTENT_TYPE || k.as_str().starts_with("x-aptos-") {
+            headers.insert(k, v.clone());
+        }
+    }
+    let mut bytes = vec![];
+    loop {
+        match res.chunk().await {
+            Ok(Some(data)) if bytes.len() + data.len() <= 4 * 1024 * 1024 => {
+                bytes.extend_from_slice(&data)
+            }
+            Ok(None) => break,
+            _ => return StatusCode::BAD_GATEWAY.into_response(),
+        }
+    }
+    (status, headers, bytes).into_response()
 }
 async fn reload(a: &App, stage: &Progress) -> Result<Node> {
     *stage.lock().await = "compiling";
@@ -316,11 +337,7 @@ async fn local(a: &App, op: &str) -> Result<Value> {
             pending.remove("local");
             let n = result?;
             let value = n.public();
-            let old = a
-                .slots
-                .lock()
-                .await
-                .insert("local".into(), Arc::new(RwLock::new(n)));
+            let old = a.slots.lock().await.insert("local".into(), n);
             drop(pending);
             if let Some(o) = old {
                 o.write().await.stop().await;
@@ -362,13 +379,14 @@ async fn control(State(a): State<App>, Path(op): Path<String>, h: HeaderMap) -> 
         .map_err(|e| error(StatusCode::BAD_REQUEST, &format!("{e:#}")))
 }
 async fn reap(a: &Service, check_process: bool) {
-    let entries: Vec<_> = a
-        .slots
-        .lock()
-        .await
-        .iter()
-        .map(|(k, v)| (k.clone(), v.clone()))
-        .collect();
+    let entries: Vec<_> = {
+        let slots = a.slots.lock().await;
+        slots
+            .sessions
+            .iter()
+            .map(|(session, id)| (session.clone(), slots.routes[id].clone()))
+            .collect()
+    };
     for (k, s) in entries {
         // A new launch only needs a shared read on a live instance.
         if !check_process {
@@ -514,13 +532,28 @@ pub async fn run(p: Project, port: u16, options: Options) -> Result<()> {
         tracing::info!("Chainpit · {} · {url}\nPress Ctrl+C to stop.", a.p.cfg.name);
     }
     let done = a.clone();
-    let result=axum::serve(listener,app).with_graceful_shutdown(async move{
- #[cfg(unix)]let mut term=tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()).unwrap();
- #[cfg(unix)]tokio::select!{_=tokio::signal::ctrl_c()=>{},_=done.stop.notified()=>{},_=term.recv()=>{}}
- #[cfg(not(unix))]tokio::select!{_=tokio::signal::ctrl_c()=>{},_=done.stop.notified()=>{}}
- }).await;
+    let result = axum::serve(listener, app)
+        .with_graceful_shutdown(async move {
+            #[cfg(unix)]
+            let mut term =
+                tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
+                    .expect("register SIGTERM handler");
+            #[cfg(unix)]
+            tokio::select! {
+                _ = tokio::signal::ctrl_c() => {},
+                _ = done.stop.notified() => {},
+                _ = term.recv() => {},
+            }
+            #[cfg(not(unix))]
+            tokio::select! {
+                _ = tokio::signal::ctrl_c() => {},
+                _ = done.stop.notified() => {},
+            }
+        })
+        .await;
     job.abort();
-    for (_, s) in a.slots.lock().await.drain() {
+    let slots = std::mem::take(&mut *a.slots.lock().await);
+    for s in slots.routes.into_values() {
         s.write().await.stop().await;
     }
     if !production {

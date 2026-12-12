@@ -2,7 +2,8 @@
 
 One Compose service hosts one challenge. Each active session owns a temporary
 directory, a simulator process and a random RPC URL. Restarting the service
-discards instances. No external database is required.
+discards instances. The launcher indexes each node by session and by RPC ID.
+Requests lock only the selected node after lookup. No database is required.
 
 1. The CLI loads the nearest project and invokes Forge, Cargo, Scarb, Sui or an explicit build command.
 2. The launcher allocates local ports and starts the selected engine.

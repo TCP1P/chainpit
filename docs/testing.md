@@ -33,8 +33,9 @@ and starting allocations. Tests cannot establish that all possible solutions
 are intended.
 
 CI runs shared checks and selected template integrations. Scheduled jobs run
-the entire matrix. Use `tests/player.py` against a disposable EVM sample
-with the same demo FLAG as Compose.
+the entire matrix. `tests/player.py` launches five players concurrently against
+a disposable EVM Compose sample. It signs four transactions, confirms the
+fifth player remains unsolved, then completes and stops all five.
 
 ## Reproduce the release checks
 
@@ -83,8 +84,10 @@ connectivity and reloads during launch. A second one-slot service
 tests a full server, countdown, automatic expiry and immediate retry.
 
 The packaging job runs tests/native_project.py with networking disabled.
-It imports an edited project for each chain, checks that init preserves
-author files, verifies receipts and inspects the exported runtime files.
+It rejects an unsolved completion test on every engine, imports an edited
+project, compares init previews with actual writes, verifies custom settings
+and receipts and inspects the exported files. The three Wasm samples use
+nested Cargo workspace members.
 The final image and test client share an offline Docker network namespace.
 
 Scheduled and tag builds benchmark 0, 1 and 5 instances. The measurement

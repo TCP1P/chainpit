@@ -1,0 +1,4 @@
+# Chainpit 2.0.0 CLI and SDK for the EVM quick start. Use Python 3.11–3.13.
+chainpit[evm,test] @ https://github.com/TCP1P/chainpit/releases/download/v2.0.0/chainpit-2.0.0-py3-none-macosx_11_0_arm64.whl#sha256=37a7bca9e2dc5e13a5120f18e58e968e23e19cb02762c82e34507ec3a298be48 ; sys_platform == "darwin" and platform_machine == "arm64"
+chainpit[evm,test] @ https://github.com/TCP1P/chainpit/releases/download/v2.0.0/chainpit-2.0.0-py3-none-manylinux_2_17_x86_64.whl#sha256=5faf26abd980cc0295aa734a94dbb4bbdd2f7e5eb4dffc59fd9001ad454f985d ; sys_platform == "linux" and platform_machine == "x86_64"
+chainpit[evm,test] @ https://github.com/TCP1P/chainpit/releases/download/v2.0.0/chainpit-2.0.0-py3-none-win_amd64.whl#sha256=6f3ff4d7a2e19c0f3308b16a656838d042a237daf58f8675a1e83dd234b6a3e6 ; sys_platform == "win32" and (platform_machine == "AMD64" or platform_machine == "x86_64")

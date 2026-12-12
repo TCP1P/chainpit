@@ -18,9 +18,20 @@ simulator for each player, checks the win condition and cleans up when time runs
 
 ## Quick start
 
-Try the Ethereum practice challenge with [Foundry](https://getfoundry.sh/)
-and a Python 3.11–3.13 virtual environment. Download the **CLI + SDK** wheel for
-your system, then run the matching command in your download folder.
+Start with [Foundry](https://getfoundry.sh/) and a Python 3.11–3.13 virtual
+environment. This installs the **CLI, SDK, Web3.py and pytest** on Windows x64,
+Linux x64 (glibc 2.17+) and macOS 11+ on Apple Silicon.
+
+```sh
+python -m pip install -r https://raw.githubusercontent.com/TCP1P/chainpit/main/docs/install/evm-2.0.0.txt
+chainpit --version
+```
+
+The [install file](docs/install/evm-2.0.0.txt) selects the matching GitHub
+release wheel and pins its SHA-256 digest. PyPI publication is pending.
+
+<details>
+<summary>Download a wheel or standalone binary</summary>
 
 | System | CLI + SDK | Standalone CLI |
 | --- | --- | --- |
@@ -28,26 +39,11 @@ your system, then run the matching command in your download folder.
 | Linux x64 | [Wheel](https://github.com/TCP1P/chainpit/releases/download/v2.0.0/chainpit-2.0.0-py3-none-manylinux_2_17_x86_64.whl) | [Archive](https://github.com/TCP1P/chainpit/releases/download/v2.0.0/chainpit-2.0.0-linux-x64.tar.gz) |
 | macOS Apple Silicon | [Wheel](https://github.com/TCP1P/chainpit/releases/download/v2.0.0/chainpit-2.0.0-py3-none-macosx_11_0_arm64.whl) | [Archive](https://github.com/TCP1P/chainpit/releases/download/v2.0.0/chainpit-2.0.0-macos-arm64.tar.gz) |
 
-**Windows**
-
-```sh
-python -m pip install "./chainpit-2.0.0-py3-none-win_amd64.whl[evm,test]"
-```
-
-**Linux** (glibc 2.17+)
-
-```sh
-python -m pip install "./chainpit-2.0.0-py3-none-manylinux_2_17_x86_64.whl[evm,test]"
-```
-
-**macOS** (11+)
-
-```sh
-python -m pip install "./chainpit-2.0.0-py3-none-macosx_11_0_arm64.whl[evm,test]"
-```
-
 [Verify your download against the release checksums](https://github.com/TCP1P/chainpit/releases/tag/v2.0.0).
-The universal wheel contains only the SDK.
+Run `python -m pip install "./FILENAME.whl[evm,test]"` with your downloaded
+filename. The universal wheel contains only the SDK.
+
+</details>
 
 <details>
 <summary>Install from a repository checkout</summary>
@@ -64,7 +60,6 @@ python -m pip install -e "./python[evm,test]"
 Create a working Foundry project and start it locally.
 
 ```sh
-chainpit --version
 chainpit new hello-world --chain evm
 cd hello-world
 chainpit run

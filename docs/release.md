@@ -45,6 +45,12 @@ and SHA256SUMS to GitHub. PyPI receives the same wheels and source archive.
 The workflow verifies every public digest against the [PyPI JSON API](https://docs.pypi.org/api/json/).
 If publisher setup is pending, finish registration and rerun the failed PyPI job.
 
+While PyPI is pending, the [quick start](../README.md#quick-start) uses
+[platform-specific GitHub wheels](install/evm-2.0.0.txt). After a new release,
+create a new versioned install file from its published wheel URLs and
+SHA256SUMS. Test in a clean virtual environment before changing the README.
+Keep existing versioned files available for pinned installs.
+
 ## Container images
 
 The Release workflow calls [Release images](../.github/workflows/images.yml)

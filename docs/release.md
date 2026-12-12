@@ -19,6 +19,15 @@ For code changes, PR checks build the wheel and CLI archives on hosted
 runners and exercise a new EVM project and the [Counter import](challenges.md#import-a-foundry-counter)
 from each unpacked archive. The import executes the guide's Python examples.
 The shared distribution workflow has read-only repository access.
+The Linux x64 archive uses the static musl target. CI also unpacks it and
+creates a project offline on Debian Bookworm. Chain simulators and Python
+packages retain their own platform requirements.
+
+Download `chainpit-bundle` from a successful code PR run. It contains the
+three CLI archives, Python wheel and source distribution, TON bridge and
+SHA256SUMS. After extraction run `sha256sum --check SHA256SUMS` on Linux
+or `shasum -a 256 -c SHA256SUMS` on macOS. A missing, empty or unexpected
+archive fails the build before publication.
 
 Before publishing, configure the repository's GHCR package access and the
 [PyPI trusted publisher](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/)

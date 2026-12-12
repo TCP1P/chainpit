@@ -41,7 +41,18 @@ jobs:
         with:
           name: python
           path: dist
-      - run: cargo build --release --locked
+      - name: Build the CLI
+        shell: bash
+        run: |
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            target=x86_64-unknown-linux-musl
+            rustup target add "$target"
+            cargo build --release --locked --target "$target"
+            echo "BIN_DIR=target/$target/release" >> "$GITHUB_ENV"
+          else
+            cargo build --release --locked
+            echo "BIN_DIR=target/release" >> "$GITHUB_ENV"
+          fi
       - uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1
         with:
           version: v1.5.1
@@ -50,16 +61,20 @@ jobs:
         run: |
           ext=""
           if [[ "$RUNNER_OS" == "Windows" ]]; then ext=".exe"; fi
-          python tests/distribution.py "target/release/chainpit$ext" dist
-          version=$("target/release/chainpit$ext" --version | cut -d' ' -f2)
+          version=$("$BIN_DIR/chainpit$ext" --version | cut -d' ' -f2)
           platform=$(printf '%s-%s' "$RUNNER_OS" "$RUNNER_ARCH" | tr '[:upper:]' '[:lower:]')
           archive="chainpit-$version-$platform.tar.gz"
-          tar -czf "$archive" -C target/release "chainpit$ext"
+          tar -czf "$archive" -C "$BIN_DIR" "chainpit$ext"
+          sandbox=$(mktemp -d)
+          tar -xzf "$archive" -C "$sandbox"
+          python tests/distribution.py "$sandbox/chainpit$ext" dist
+          if [[ "$RUNNER_OS" == Linux ]]; then
+            docker run --rm --network none -v "$sandbox:/review:ro" -w /tmp \
+              debian:bookworm-slim sh -ec '/review/chainpit new hello && cd hello && /review/chainpit config --quiet'
+          fi
           wheel=(dist/*.whl)
           python -m pip install "${wheel[0]}[evm,test]"
           checkout=$PWD
-          sandbox=$(mktemp -d)
-          tar -xzf "$archive" -C "$sandbox"
           cd "$sandbox"
           export CHAINPIT_PYTHON="$(python -c 'import sys; print(sys.executable)')"
           export PATH="$PWD:$PATH"
@@ -74,3 +89,23 @@ jobs:
         with:
           name: cli-${{ matrix.os }}
           path: chainpit-*.tar.gz
+          if-no-files-found: error
+  bundle:
+    needs: binaries
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: '{cli-*,python,ton-bridge}'
+          merge-multiple: true
+          path: archives
+      - run: |
+          python3 .github/scripts/bundle.py archives
+          cd archives
+          sha256sum --strict --check SHA256SUMS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: chainpit-bundle
+          path: archives/
+          if-no-files-found: error

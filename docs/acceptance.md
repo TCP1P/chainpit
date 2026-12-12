@@ -1,6 +1,6 @@
 # Chainpit acceptance
 
-The [hosted run for 1a5db63](https://github.com/TCP1P/chainpit/actions/runs/48960859751)
+The [hosted run for 8bad317](https://github.com/TCP1P/chainpit/actions/runs/48964715223)
 passed all 15 jobs. Consult the [draft checks](https://github.com/TCP1P/chainpit/pull/1/checks)
 for later revisions. The matrix uses disposable practice challenges.
 
@@ -16,7 +16,7 @@ for later revisions. The matrix uses disposable practice challenges.
 | 9 · Isolation | Ten two-player runs covered independent state, stop, replacement and expiry. Five concurrent EVM players completed through one Compose service. | Repeat under the event's expected traffic. |
 | 10 · Resources | [Local measurements](deployment.md) cover all ten engines at 0/1/5, process CPU, memory, temporary disk, startup, cleanup and image size. | Size the event host with its actual contracts. |
 | 11 · Maintenance | Windows just ci and hosted Linux validation passed. A clean copy passed setup and the EVM template. | See [development](development.md) for reproduction. |
-| 12–14 · Delivery | Hosted Windows, Linux and macOS archive and wheel checks passed. Local runtime restore matched the original image ID. | No GitHub release, GHCR upload or PyPI publication. [Release](release.md) requires separate approval. |
+| 12–14 · Delivery | Hosted Windows, Ubuntu and macOS installation tests passed. The Ubuntu binary required glibc 2.39. Its static replacement passed local Debian Bookworm checks. | No GitHub release, GHCR upload or PyPI publication. [Release](release.md) requires separate approval. |
 
 The [benchmark snapshot](benchmarks.json) matches commit `84fe330` after
 normalizing Windows line endings in tests/lifecycle.py. Bitcoin timed out

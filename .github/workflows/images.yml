@@ -1,0 +1,91 @@
+name: Release images
+on:
+  workflow_call:
+  workflow_dispatch:
+    inputs:
+      release_run:
+        description: Run ID of the original Release workflow
+        required: true
+        type: string
+      publish:
+        description: Push verified images to GHCR
+        default: false
+        type: boolean
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  source:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.source.outputs.tag }}
+      commit: ${{ steps.source.outputs.commit }}
+      run: ${{ steps.source.outputs.run }}
+    steps:
+      - id: source
+        name: Match the original tag push to a published release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.release_run || github.run_id }}
+        run: |
+          [[ "$RUN" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" > run.json
+          jq -e '.event == "push" and .path == ".github/workflows/release.yml"' run.json
+          tag=$(jq -r .head_branch run.json)
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          commit=$(jq -r .head_sha run.json)
+          gh release view "$tag" -R "$GITHUB_REPOSITORY" --json isDraft,isPrerelease |
+            jq -e '(.isDraft or .isPrerelease) | not'
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          echo "run=$RUN" >> "$GITHUB_OUTPUT"
+
+  runtime:
+    needs: source
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        chain: [evm, solana, bitcoin, starknet, ton, near, cosmos, polkadot, sui, aptos]
+    env:
+      CHAIN: ${{ matrix.chain }}
+      TAG: ${{ needs.source.outputs.tag }}
+    concurrency: ghcr-${{ needs.source.outputs.tag }}-${{ matrix.chain }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: runtime-${{ matrix.chain }}
+          path: candidate
+          github-token: ${{ github.token }}
+          run-id: ${{ needs.source.outputs.run }}
+      - name: Verify the saved runtime against the published measurements
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ needs.source.outputs.commit }}
+        run: |
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p verification.json -D candidate
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/chainpit-$CHAIN:${TAG#v}"
+          python tests/revision.py restore candidate "$CHAIN" "$image" "$COMMIT"
+          echo "IMAGE=$image" >> "$GITHUB_ENV"
+      - name: Publish the versioned image and verify the pulled ID
+        if: github.event_name == 'push' || inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          expected=$(docker image inspect --format '{{.Id}}' "$IMAGE")
+          if ! docker pull "$IMAGE"; then
+            docker push "$IMAGE"
+            docker pull "$IMAGE"
+          fi
+          test "$(docker image inspect --format '{{.Id}}' "$IMAGE")" = "$expected"
+          printf 'Verified `%s`\n' "$IMAGE" >> "$GITHUB_STEP_SUMMARY"

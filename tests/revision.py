@@ -81,9 +81,22 @@ def collect(reports: list[dict]) -> dict:
     }
 
 
-def restore(directory: Path, chain: str, tag: str) -> None:
+def validate_release(release: dict, report: dict, commit: str) -> None:
+    """Bind a downloaded artifact to the report attached to its GitHub release."""
+    if release["commit"] != commit or report["commit"] != commit:
+        raise ValueError("Release and runtime must match the tag push")
+    if report not in release["adapters"]:
+        raise ValueError("Runtime report differs from the published release")
+
+
+def restore(directory: Path, chain: str, tag: str, commit: str | None = None) -> None:
     """Tag the exact runtime tested by the integration job."""
     report = json.loads((directory / "report.json").read_text())
+    if commit is not None:
+        release = json.loads((directory / "verification.json").read_text())
+        validate_release(release, report, commit)
+    else:
+        commit = os.environ["GITHUB_SHA"]
     subprocess.run(
         ["docker", "image", "load", "-i", directory / "runtime.tar"], check=True
     )
@@ -91,7 +104,7 @@ def restore(directory: Path, chain: str, tag: str) -> None:
         ["docker", "image", "inspect", "-f", "{{.Id}}", report["runtime_tag"]],
         text=True,
     ).strip()
-    validate_image(image_id, report, chain, os.environ["GITHUB_SHA"])
+    validate_image(image_id, report, chain, commit)
     subprocess.run(["docker", "tag", image_id, tag], check=True)
 
 
@@ -99,7 +112,7 @@ if __name__ == "__main__":
     if not __debug__:
         sys.exit("Revision checks require Python assertions")
     if sys.argv[1] == "restore":
-        restore(Path(sys.argv[2]), sys.argv[3], sys.argv[4])
+        restore(Path(sys.argv[2]), sys.argv[3], sys.argv[4], *sys.argv[5:])
     elif sys.argv[1] == "collect":
         print(
             json.dumps(

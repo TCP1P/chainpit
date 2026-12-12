@@ -28,29 +28,12 @@ jobs:
           name: verification
           path: verification.json
   images:
-    if: vars.PUBLISH_IMAGES == 'true'
-    needs: [evidence, distribution]
-    runs-on: ubuntu-latest
+    needs: github
+    uses: ./.github/workflows/images.yml
     permissions:
-      packages: write
+      actions: read
       contents: read
-    strategy:
-      matrix:
-        chain: [evm, solana, bitcoin, starknet, ton, near, cosmos, polkadot, sui, aptos]
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        with:
-          name: runtime-${{ matrix.chain }}
-          path: candidate
-      - env:
-          TOKEN: ${{ github.token }}
-          CHAIN: ${{ matrix.chain }}
-        run: |
-          tag="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/chainpit-$CHAIN:${GITHUB_REF_NAME#v}"
-          python tests/revision.py restore candidate "$CHAIN" "$tag"
-          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker push "$tag"
+      packages: write
   pypi:
     needs: github
     environment: pypi

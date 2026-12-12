@@ -45,6 +45,20 @@ and SHA256SUMS to GitHub. PyPI receives the same wheels and source archive.
 The workflow verifies every public digest against the [PyPI JSON API](https://docs.pypi.org/api/json/).
 If publisher setup is pending, finish registration and rerun the failed PyPI job.
 
-GHCR is opt-in. Set the repository variable PUBLISH_IMAGES to true before
-tagging to publish the ten saved images after verifying their IDs. Otherwise
-use [local runtime images](deployment.md).
+## Container images
+
+The Release workflow calls [Release images](../.github/workflows/images.yml)
+automatically after creating the GitHub release. PyPI runs independently.
+Each job matches the saved runtime to the release commit, verification.json
+and tested Docker image ID. It pushes `ghcr.io/tcp1p/chainpit-<chain>:<version>`
+and pulls the tag back to verify the ID. A conflicting existing ID fails the job.
+
+GitHub Actions uses the repository token with package write permission.
+New packages start private. For anonymous pulls, a package admin must set
+[package visibility](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility)
+to public once per chain. This is irreversible.
+
+To retry an existing release during the two-day runtime retention window,
+open **Actions → Release images → Run workflow** on main and enter the
+original Release run ID. Leave **Push verified images to GHCR** unchecked
+to validate without publishing. No new tag or rebuild is needed.

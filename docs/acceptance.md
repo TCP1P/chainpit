@@ -17,7 +17,7 @@ PyPI rejected the upload because no matching Trusted Publisher was registered.
 | 9 · Isolation | Ten two-player runs covered independent state, stop, replacement and expiry. Five concurrent EVM players completed through one Compose service. | Repeat under the event's expected traffic. |
 | 10 · Resources | [Local measurements](deployment.md) cover all ten engines at 0/1/5, process CPU, memory, temporary disk, startup, cleanup and image size. | Size the event host with its actual contracts. |
 | 11 · Maintenance | Windows just ci and hosted Linux validation passed. A clean copy passed setup and the EVM template. | See [development](development.md) for reproduction. |
-| 12–14 · Delivery | [2.0.0 binaries and wheels](https://github.com/TCP1P/chainpit/releases/tag/v2.0.0) passed installation on Windows x64, Linux x64 and macOS arm64. Each wheel installed the exact CLI from its archive. | [PyPI setup](release.md) pending. GHCR disabled. |
+| 12–14 · Delivery | [2.0.0 binaries and wheels](https://github.com/TCP1P/chainpit/releases/tag/v2.0.0) passed installation on Windows x64, Linux x64 and macOS arm64. Each wheel installed the exact CLI from its archive. | [PyPI setup](release.md) pending. The original 2.0.0 run skipped GHCR. |
 
 The [benchmark snapshot](benchmarks.json) matches commit `84fe330` after
 normalizing Windows line endings in tests/lifecycle.py. Bitcoin timed out

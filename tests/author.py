@@ -10,7 +10,7 @@ import time
 from pathlib import Path
 
 import pytest
-from revision import collect, validate_image
+from revision import collect, validate_image, validate_release
 
 cli = os.getenv("CHAINPIT_BIN", "chainpit")
 
@@ -30,8 +30,14 @@ def test_revision_gate():
         }
         for sample in profile["runs"]
     ]
-    assert len(collect(reports)["adapters"]) == 10
+    release = collect(reports)
+    assert len(release["adapters"]) == 10
     first = reports[0]
+    validate_release(release, first, first["commit"])
+    with pytest.raises(ValueError, match="tag push"):
+        validate_release(release, first, "different")
+    with pytest.raises(ValueError, match="published release"):
+        validate_release(release, dict(first, runtime_id="changed"), first["commit"])
     args = (first["runtime_id"], first, first["chain"], first["commit"])
     validate_image(*args)
     with pytest.raises(ValueError, match="image ID"):

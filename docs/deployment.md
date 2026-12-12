@@ -1,8 +1,10 @@
 # Deploy one challenge
 
 Install Docker with Compose and the [author tools](chains.md) for your chain.
-Until the versioned GHCR images are published, build a local runtime in the
-Chainpit checkout. Replace evm with your chain in both commands.
+`chainpit build` uses the GHCR runtime matching your CLI version. For example,
+Chainpit 2.0.0 on Ethereum requests `ghcr.io/tcp1p/chainpit-evm:2.0.0`.
+If the package is unavailable or you need an offline base, build a local
+runtime in the Chainpit checkout. Replace evm with your chain in both commands.
 
 ```sh
 docker build -f docker/Dockerfile --build-arg CHAIN=evm -t chainpit-base:evm .

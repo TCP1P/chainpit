@@ -140,9 +140,12 @@ def submit(instance, player=None):
         endpoint = BASE + instance["rpc"]
         client = Rpc(endpoint)
         if instance["chain"] == "aptos":
-            from aptos_sdk.async_client import RestClient
+            from aptos_sdk.async_client import ClientConfig, RestClient
 
-            client = RestClient(endpoint + "/v1")
+            # Two validators on a shared runner can outlast the SDK's 20 s wait.
+            client = RestClient(
+                endpoint + "/v1", ClientConfig(transaction_wait_in_seconds=90)
+            )
         if instance["chain"] == "starknet":
             from starknet_py.net.full_node_client import FullNodeClient
 

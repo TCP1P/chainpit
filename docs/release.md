@@ -15,6 +15,10 @@ On Windows use target/release/chainpit.exe. Use a dist directory containing
 one wheel. The distribution check installs it offline in a fresh virtual
 environment and generates all ten projects outside the checkout.
 
+For code changes, PR checks build the wheel and CLI archives on hosted
+runners and run the generated EVM project from each unpacked archive.
+The shared distribution workflow has read-only repository access.
+
 Before publishing, configure the repository's GHCR package access and the
 [PyPI trusted publisher](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/)
 for release.yml and the pypi environment. Check the

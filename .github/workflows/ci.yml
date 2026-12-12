@@ -50,6 +50,10 @@ jobs:
           else
             python tests/affected.py >> "$GITHUB_OUTPUT"
           fi
+  distribution:
+    needs: validate
+    if: github.ref_type != 'tag' && needs.validate.outputs.chains != '[]'
+    uses: ./.github/workflows/distribution.yml
   adapters:
     needs: validate
     if: needs.validate.outputs.chains != '[]'

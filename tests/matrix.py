@@ -120,6 +120,8 @@ def verify(source, work, chain, digest, args):
         checks,
         "-C",
         "/work",
+        # Sui writes Move.lock as 0600. The sample runs as UID 65532.
+        "--mode=a+rX",
         "--exclude=*/target/*/release/deps",
         "--exclude=*/target/release",
         "--exclude=*/target/*/release/build",

@@ -77,6 +77,9 @@ def exercise(browser, base, width, height):
 
     def layout():
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert page.locator("#scene").evaluate(
+            "c => c.clientWidth === innerWidth && c.clientHeight === innerHeight"
+        )
 
     try:
         page.goto(base)
@@ -91,13 +94,25 @@ def exercise(browser, base, width, height):
         expect(canvas).to_be_visible()
         button("Pause animation").click()
         expect(button("Play animation")).to_be_visible()
+        # Sample the machine in the live viewport without logging any player data.
+        x, y = (
+            (width * 0.73, height * 0.49) if width > 760 else (width / 2, height * 0.28)
+        )
         frozen = canvas.evaluate("c => c.toDataURL()")
         page.wait_for_timeout(120)
         assert canvas.evaluate("c => c.toDataURL()") == frozen
+        page.mouse.move(x, y)
+        page.mouse.down()
+        page.mouse.move(x + 62, y + 16, steps=5)
+        page.mouse.up()
+        rotated = canvas.evaluate("c => c.toDataURL()")
+        assert rotated != frozen, "Player drag did not rotate the paused scene"
+        page.wait_for_timeout(120)
+        assert canvas.evaluate("c => c.toDataURL()") == rotated
         button("Play animation").click()
         page.wait_for_function(
             "previous => document.querySelector('canvas').toDataURL() !== previous",
-            arg=frozen,
+            arg=rotated,
         )
         page.emulate_media(reduced_motion="reduce")
         expect(button("Play animation")).to_be_visible()

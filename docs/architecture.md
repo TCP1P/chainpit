@@ -48,4 +48,8 @@ test key which has a dedicated button. A successful completion check replaces
 the check button with the flag and a copy action. Reloading clears the
 displayed flag. Check completion again to retrieve it while the session lasts.
 
+The full-screen cube opens during launch and turns green on completion.
+Drag to rotate it, even while paused. The scene sees the current phase only.
+All controls stay usable if the animation fails to load.
+
 See [chain limits](chains.md) and [trust boundaries](security.md).

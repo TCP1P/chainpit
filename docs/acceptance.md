@@ -47,6 +47,8 @@ timed dismissal of revealed keys and offscreen pause/resume. The packaged
 adapter suite checks JSON exports against the live player and target.
 The EVM browser suite also checks help dialog focus, row copying,
 explicit test-key copying and the solved view's flag button.
+Viewport coverage and drag rotation while paused passed at 320×568,
+375×812, 768×1024, 844×390, 1280×720 and 1600×900 with sample data.
 
 ## EVM restart rehearsal · 2026-12-12
 

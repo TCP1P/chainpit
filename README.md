@@ -80,7 +80,7 @@ of work and restores the session on refresh.
 On `main`, open **How to play** for network-specific instructions. Tap a
 connection row to copy it or use **Copy as** for `.env`, Bash, JSON or Python.
 The masked test key has a separate button. **Include test key** applies to one
-export only.
+export only. Drag the cube to rotate it or pause the scene in the header.
 
 ![Running Ethereum example with a private RPC endpoint, masked test key, countdown and completion button. All connection details are illustrative.](docs/assets/player.png)
 

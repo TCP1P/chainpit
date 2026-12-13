@@ -36,11 +36,12 @@
     <symbol id="hash" viewBox="0 0 24 24"><path d="M10 3 6 21M18 3l-4 18M4 9h17M3 15h17"/></symbol>
     <symbol id="eth" viewBox="0 0 20 32" stroke="none" fill="currentColor"><path d="M10 0v22L0 16zm0 24v8L0 18z"/><path opacity=".58" d="M10 0v22l10-6zm0 24v8l10-14z"/></symbol>
     <symbol id="logo" viewBox="0 0 36 36" stroke="none">
-      <path fill="#d6c9ff" d="M18 1 35 10 18 19 1 10Z"/>
-      <path fill="#a78aff" d="m1 14 17 9 17-9v5l-17 9-17-9Z"/>
-      <path fill="#7851ff" d="m1 23 17 9 17-9v4l-17 9-17-9Z"/>
+      <path fill="#ffad76" d="M18 1 35 10 18 19 1 10Z"/>
+      <path fill="#ff712d" d="m1 14 17 9 17-9v5l-17 9-17-9Z"/>
+      <path fill="#fa470a" d="m1 23 17 9 17-9v4l-17 9-17-9Z"/>
     </symbol>
   </svg>
+  <canvas id="scene" aria-hidden="true"></canvas>
   <header><nav>
     <strong><svg><use href="#logo"/></svg>Chainpit</strong>
     <span id="environment">TCP1P / CTF</span>
@@ -49,7 +50,6 @@
   </nav></header>
   <main>
     <section class="hero">
-      <div class="art" aria-hidden="true"><canvas id="scene"></canvas></div>
       <div class="intro">
         <div class="meta"><span class="network"><svg><use id="network-symbol" href="#cube"/></svg><span id="chain">Blockchain</span></span><span id="state">Connecting</span></div>
         <h1 id="title">Challenge workspace</h1>
@@ -65,11 +65,6 @@
       </div>
     </section>
     <p id="notice" role="status"></p>
-    <ol class="steps">
-      <li><div><svg><use href="#cube"/></svg><span>01</span></div><h2>Launch your chain</h2><p>Get a fresh network and a funded account just for you.</p></li>
-      <li><div><svg><use href="#terminal"/></svg><span>02</span></div><h2>Connect your tools</h2><p>Copy your RPC URL and use your test key to sign transactions.</p></li>
-      <li><div><svg><use href="#flag"/></svg><span>03</span></div><h2>Claim the flag</h2><p>Meet the objective and check completion before time runs out.</p></li>
-    </ol>
     <div class="workspace" id="workspace" hidden>
       <section class="panel connection">
         <div class="heading">
@@ -91,29 +86,30 @@
           <small><svg><use href="#lock"/></svg>Keep your endpoint and test key private.</small>
         </div>
       </section>
-      <aside>
-        <section class="panel controls">
-          <div class="timer">
-            <div class="dial" aria-hidden="true"><svg viewBox="0 0 60 60"><circle cx="30" cy="30" r="26"/><circle id="lifetime" cx="30" cy="30" r="26" pathLength="100"/></svg><svg><use href="#clock"/></svg></div>
-            <div><h2>Time remaining</h2><time id="remaining"></time></div>
-          </div>
-          <button class="primary" id="verify"><svg><use href="#flag"/></svg>Check completion</button>
-          <div id="result" role="status"></div>
-          <div class="manage">
-            <button id="restart"><svg><use href="#icon-restart"/></svg>Restart</button>
-            <button id="stop"><svg><use href="#icon-stop"/></svg>Stop</button>
-          </div>
-        </section>
-        <section class="panel guide">
-          <h2><svg><use href="#book"/></svg>Quick start</h2>
-          <p id="hint"></p>
-          <div id="example"></div>
-        </section>
-      </aside>
+      <section class="panel controls">
+        <div class="timer">
+          <div class="dial" aria-hidden="true"><svg viewBox="0 0 60 60"><circle cx="30" cy="30" r="26"/><circle id="lifetime" cx="30" cy="30" r="26" pathLength="100"/></svg><svg><use href="#clock"/></svg></div>
+          <div><h2>Time remaining</h2><time id="remaining"></time></div>
+        </div>
+        <button class="primary" id="verify"><svg><use href="#flag"/></svg>Check completion</button>
+        <div id="result" role="status"></div>
+        <div class="manage">
+          <button id="restart"><svg><use href="#icon-restart"/></svg>Restart</button>
+          <button id="stop"><svg><use href="#icon-stop"/></svg>Stop</button>
+        </div>
+      </section>
+      <details class="guide">
+        <summary>Quick start</summary>
+        <p id="hint"></p>
+        <div id="example"></div>
+      </details>
     </div>
     <div id="toast" role="status"></div>
-    <footer><span>Built by <b>TCP1P</b></span><span>Local simulation · Test funds only</span></footer>
   </main>
+  <footer>
+    <span>Local simulation · Test funds only</span>
+    <span id="rotate" hidden><svg viewBox="0 0 24 24"><path d="M3 11a9 5 0 1 1 4 5m0-4-4 1-1-4m10-3v12"/></svg>Drag to rotate</span>
+  </footer>
   <dialog aria-labelledby="confirm-title">
     <form method="dialog">
       <h2 id="confirm-title"></h2>

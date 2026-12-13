@@ -21,202 +21,251 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 */
-import { OrthographicCamera } from 'three/src/cameras/OrthographicCamera.js';
+import { PerspectiveCamera } from 'three/src/cameras/PerspectiveCamera.js';
+import { Matrix4 } from 'three/src/math/Matrix4.js';
+import { Euler } from 'three/src/math/Euler.js';
 import { Vector3 } from 'three/src/math/Vector3.js';
 
-// Three.js projects the geometry. Painting a handful of ordered faces on a
-// transparent 2D canvas keeps the player usable without a GPU or WebGL.
+// One perspective scene. Project the hard surfaces to canvas paths so the
+// small engravings stay crisp even on machines without WebGL.
 const canvas = document.getElementById('scene');
 const ctx = canvas.getContext('2d');
-const camera = new OrthographicCamera(-260, 260, 200, -200, 1, 1800);
-const point = new Vector3();
-const tau = 2 * Math.PI;
-const { sin, cos } = Math;
+const camera = new PerspectiveCamera(46, 1, 1, 10000);
+const { sin, cos, PI } = Math;
+const tau = 2 * PI;
+const vector = new Vector3();
+const rotation = new Matrix4();
+const angles = new Euler(0, 0, 0, 'ZXY');
+const corners = Array.from({length: 8}, (_, i) =>
+  new Vector3(i & 1 ? .5 : -.5, i & 2 ? .5 : -.5, i & 4 ? .5 : -.5));
+const faces = [
+  [4, 5, 7, 6], [0, 2, 3, 1], [1, 3, 7, 5],
+  [0, 4, 6, 2], [2, 6, 7, 3], [0, 1, 5, 4]
+];
+const normals = faces.map(([a,b,c]) => new Vector3().subVectors(corners[b], corners[a])
+  .cross(new Vector3().subVectors(corners[c], corners[a])));
+const sun = new Vector3(-.62, .76, .2).normalize();
+let width, height, unit, originX, originY;
+let accent, bright, deep;
+let yaw = 0, pitch = 0, pointerX = 0, pointerY = 0;
+let driftX = 0, driftY = 0, spread = 0, live = 0;
 
-function project(x, y, z) {
-  point.set(x, y, z).project(camera);
-  return [point.x * 260, -point.y * 200];
+function project(v) {
+  v.project(camera);
+  v.x = originX + v.x * width / 2;
+  v.y = originY - v.y * height / 2;
+  return v;
 }
 
-function path(points, stroke, width = 1, fill) {
-  ctx.beginPath();
-  for (const [x, y] of points) ctx.lineTo(x, y);
-  if (fill) {
-    ctx.closePath();
-    ctx.fillStyle = fill;
-    ctx.fill();
-  }
-  ctx.lineWidth = width;
-  ctx.strokeStyle = stroke;
-  ctx.stroke();
-}
-
-function gradient(a, b, ...colors) {
-  const paint = ctx.createLinearGradient(...a, ...b);
-  colors.forEach((color, i) => paint.addColorStop(i / (colors.length - 1), color));
-  return paint;
-}
-
-function glow([x, y], size, color) {
-  const paint = ctx.createRadialGradient(x, y, 0, x, y, size);
+function glow(x, y, radius, color) {
+  const paint = ctx.createRadialGradient(x, y, 0, x, y, radius);
   paint.addColorStop(0, color);
   paint.addColorStop(1, color.slice(0, 7) + '00');
   ctx.fillStyle = paint;
-  ctx.fillRect(x - size, y - size, size * 2, size * 2);
+  ctx.fillRect(x - radius, y - radius, 2 * radius, 2 * radius);
 }
 
-function light([x, y], size, color) {
-  glow([x, y], 6 * size, color + 'aa');
+function plate(a, b, c, d, hot, size, seed, light) {
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const ex = d.x - a.x, ey = d.y - a.y;
+  // Back faces point clockwise after flipping the screen Y axis.
+  if (dx * ey - dy * ex >= 0) return;
+  const shade = Math.floor(24 + light * 68 + seed % 7);
+  const surface = ctx.createLinearGradient(a.x, a.y, c.x, c.y);
+  if (hot) {
+    surface.addColorStop(0, light > .28 ? bright : accent);
+    surface.addColorStop(.56, accent);
+    surface.addColorStop(1, light > .55 ? accent : deep);
+  } else {
+    surface.addColorStop(0, 'rgb(' + [shade + 16, shade + 18, shade + 22] + ')');
+    surface.addColorStop(.6, 'rgb(' + [shade - 8, shade - 6, shade - 4] + ')');
+    surface.addColorStop(1, 'rgb(' + [shade - 16, shade - 15, shade - 13] + ')');
+  }
   ctx.beginPath();
-  ctx.arc(x, y, size, 0, tau);
-  ctx.fillStyle = '#fafaff';
+  ctx.moveTo(a.x, a.y);
+  ctx.lineTo(b.x, b.y);
+  ctx.lineTo(c.x, c.y);
+  ctx.lineTo(d.x, d.y);
+  ctx.closePath();
+  ctx.fillStyle = surface;
   ctx.fill();
-}
+  ctx.strokeStyle = hot ? bright : light > .38 ? '#cbd4dfad' : '#b7bdc453';
+  ctx.lineWidth = size > 36 ? 1.25 : .75;
+  ctx.stroke();
+  if (size < 28 || Math.abs(dx * ey - dy * ex) < size * size * .13) return;
 
-// Back, right, front, left. The camera stays inside the +X/+Z quadrant.
-function square(r, y) {
-  return [project(-r, y, -r), project(r, y, -r), project(r, y, r), project(-r, y, r)];
-}
-
-function orbit(t, front, accent) {
-  // Split each orbit at the camera plane so the stack occludes the far arc.
-  for (const [r, tilt, speed] of [[180, .32, .34], [219, -.35, -.26]]) {
-    const angle = front ? 0 : Math.PI;
-    const at = a => [r * cos(a), -27 + r * (.25 * sin(a) + tilt * cos(a))];
-    const arc = [];
-    for (let i = 0; i <= 60; i++) arc.push(at(angle + Math.PI * i / 60));
-    path(arc, front ? '#bfb0ff61' : '#a48fff41', .9);
-    for (let i = 0; i < 3; i++) {
-      const a = t * speed + i * tau / 3 + tilt * 3;
-      if ((sin(a) >= 0) !== front) continue;
-      const tail = at(a - speed);
-      const head = at(a);
-      path([tail, at(a - speed / 2), head], gradient(tail, head, accent + '00', accent), 1.6);
-      light(head, 2.7, accent);
-    }
-  }
-}
-
-// Layered metal and glass pedestal with inset rails on its two visible faces.
-function deck(y, r, thickness, accent) {
-  const top = square(r, y);
-  const base = square(r, y - thickness);
-  for (const i of [1, 2]) {
-    const j = i + 1;
-    const panel = gradient(top[i], top[j], '#7e72cc', '#232044', '#0d0c24', '#342577', '#9585f8');
-    path([top[i], top[j], base[j], base[i]], '#7562c7', .8, panel);
-    const rail = square(r, y - thickness * .7);
-    path([rail[i], rail[j]], gradient(rail[i], rail[j], accent, '#9474ff33', '#e2d9ff'), 1.7);
-  }
-  path(top, '#c0b1ff', 1.3, gradient(top[3], top[1], '#7a65e3', '#2c2261', '#100e36', '#4b389a'));
-  const lip = square(r - 5, y);
-  path(lip, '#9e82ff', .8, gradient(lip[0], lip[2], '#201948', '#382681', '#131138'));
-  light(top[2], 1.7, accent);
-}
-
-function platform(t, accent) {
-  deck(-105, 101, 12, accent);
-  deck(-84, 97, 11, accent);
-  deck(-66, 92, 9, accent);
-  for (const r of [47, 55, 76]) {
-    const rail = square(r, -66);
-    path([...rail, rail[0]], '#948aff6e', 1);
-  }
-  for (const [r, scale] of [[54, .84], [68, .4], [83, .68]]) {
-    const points = [];
-    for (let i = 0; i <= 64; i++) {
-      const a = i * tau / 64 + t * scale;
-      points.push(project(r * cos(a), -65, r * sin(a)));
-    }
-    ctx.setLineDash(r === 68 ? [1, 5] : []);
-    path(points, r === 68 ? '#dddafa' : '#b9abffab', r === 68 ? 2.8 : 1);
-    light(points[0], 1.9, accent);
-  }
-  ctx.setLineDash([]);
+  // Each face carries a recessed seam and a few assembly marks.
   ctx.save();
-  ctx.translate(0, 60);
-  ctx.scale(1, .34);
-  glow([0, 0], 110, accent + 'ce');
-  glow([0, 0], 48, '#f2fcff');
+  ctx.clip();
+  ctx.transform((dx + c.x - d.x) / 200, (dy + c.y - d.y) / 200,
+    -(ex + c.x - b.x) / 200, -(ey + c.y - b.y) / 200, d.x, d.y);
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = hot ? '#fffcda9c' : '#0009';
+  ctx.strokeRect(6, 6, 88, 88);
+  ctx.strokeStyle = hot ? '#ffffff66' : '#ffffff21';
+  ctx.strokeRect(7, 7, 86, 86);
+  ctx.fillStyle = hot ? '#28140080' : '#a4a9ab88';
+  for (const x of [10, 87]) for (const y of [10, 87]) ctx.fillRect(x, y, 2.4, 2.4);
+  if (hot && seed === 14) {
+    ctx.fillStyle = '#160b08c9';
+    for (let i = 0; i < 3; i++) {
+      const y = 28 + i * 12;
+      ctx.beginPath();
+      if (i) {
+        ctx.moveTo(28, y + 4);
+        ctx.lineTo(50, y + 14);
+        ctx.lineTo(72, y + 4);
+      } else ctx.moveTo(50, y);
+      ctx.lineTo(72, y + 10);
+      ctx.lineTo(50, y + 20);
+      ctx.lineTo(28, y + 10);
+      ctx.closePath();
+      ctx.fill();
+    }
+  } else if (seed % 5 === 0) {
+    ctx.translate(25, 55);
+    ctx.transform(1, 0, -.5, 1, 0, 0);
+    for (let i = 0; i < 5; i++) ctx.fillRect(i * 10, -13, 6, 20);
+  } else if (seed % 3 === 0) {
+    ctx.fillStyle = hot ? '#2b150a88' : accent;
+    ctx.fillRect(19, 76, 19, 3);
+    ctx.fillRect(41, 76, 4, 3);
+  }
   ctx.restore();
 }
 
-// The facets stay in painter's order as the camera moves. On EVM the
-// lower pyramid floats clear of the crown to form the Ethereum silhouette.
-function crystal(t, accent) {
-  const gap = document.body.dataset.chain === 'evm' ? 12 : 0;
-  const y = 47 + 6 * sin(1.5 * t);
-  const tip = project(0, y + 115, 0);
-  const foot = project(0, y - 84 - gap, 0);
-  const [back, right, front, left] = square(50, y);
-  const [, lowRight, lowFront, lowLeft] = square(50, y - gap);
-  const white = '#f4f2ff';
-  const edge = '#d5cdff';
-  const dark = '#352399';
-  const lilac = '#a183ff';
-  const teal = '#74efff';
-  glow([0, -43], 126, accent + '7a');
-  path([foot, lowRight, lowFront], edge, 1, gradient(lowRight, foot, '#4c32d9', dark, teal));
-  path([foot, lowFront, lowLeft], edge, 1.1, gradient(lowLeft, foot, white, lilac, accent));
-  path([tip, right, front], edge, 1.2, gradient(tip, right, white, accent, '#6036f1', dark));
-  path([tip, front, left], edge, 1.2, gradient(tip, left, '#ffffff', '#c1afff', accent, teal));
-  path([left, back, front], '#ffffff77', .8, '#622af399');
-  path([back, right, front], '#ffffff66', .8, '#21146899');
-  const inner = project(0, y + 18, 0);
-  path([tip, inner, left], '#ffffff5e', .7, '#ffffff19');
-  path([tip, right, inner], '#fffaff54', .7, '#321ae22a');
-  path([tip, front], gradient(tip, front, white, '#ffffff6b', teal), 1.7);
-  path([lowLeft, lowFront, lowRight], white, 1.4);
-  light(front, 2.5, accent);
-  light(tip, 2.6, accent);
+const vertices = corners.map(() => new Vector3());
+function cube(center, size, hot, seed, axes) {
+  if (hot) {
+    const p = project(vector.copy(center));
+    glow(p.x, p.y, size * 1.45, accent + '66');
+  }
+  for (let i = 0; i < 8; i++) {
+    project(vertices[i].copy(corners[i]).applyMatrix4(axes).multiplyScalar(size).add(center));
+  }
+  for (let i = 0; i < 6; i++) {
+    const [a, b, c, d] = faces[i];
+    const light = Math.max(0, vector.copy(normals[i]).applyMatrix4(axes).dot(sun));
+    plate(vertices[a], vertices[b], vertices[c], vertices[d], hot, size, seed + i, light);
+  }
 }
 
-const hero = canvas.closest('.hero');
-let aim = 0, turn = 0;
-hero.addEventListener('pointermove', e => {
-  aim = e.clientX / innerWidth - .5;
-});
-hero.addEventListener('pointerleave', () => { aim = 0; });
+const pieces = [];
+for (let x = -1; x <= 1; x++) {
+  for (let y = -1; y <= 1; y++) {
+    for (let z = -1; z <= 1; z++) {
+      const hot = Math.abs(x) + Math.abs(y) + Math.abs(z) <= 1;
+      pieces.push({x, y, z, hot, id: pieces.length, center: new Vector3()});
+    }
+  }
+}
+
+function machine(t) {
+  rotation.makeRotationFromEuler(angles.set(
+    .48 + pitch + .08 * sin(t * .42) + driftY * .22,
+    -.62 + yaw - .076 * t + .21 * sin(t * .26) + driftX * .32 + live * PI / 2,
+    -.17 + .07 * sin(t * .37)));
+  const gap = 1.09 + .22 * spread + .03 * sin(t);
+  for (const p of pieces) {
+    const shift = p.hot ? 0 : .024 * sin(t * .9 + p.id);
+    const offset = p.id === 8 || p.id === 18 ? .19 + spread * .2 : 0;
+    p.center.set(p.x, p.y, p.z).multiplyScalar(unit * (gap + shift + offset)).applyMatrix4(rotation);
+  }
+  pieces.sort((a, b) => a.center.z - b.center.z);
+  glow(originX, originY, unit * 3.4, deep + '44');
+  for (const p of pieces) cube(p.center, unit, p.hot, p.id, rotation);
+}
+
+// Seed the debris once so its arrangement survives resizes and state changes.
+const debris = Array.from({length: 116}, (_, i) => ({
+  id: i, angle: i * 2.39996, depth: sin(i * 87.3), size: .06 + .4 * cos(i * 53) ** 8,
+  center: new Vector3()
+}));
+function field(t, front) {
+  for (const rock of debris) {
+    const {id, angle, depth, size, center} = rock;
+    if ((depth > .76) !== front) continue;
+    const a = angle + t * (.018 + .018 * sin(id)) + yaw * .065;
+    const r = 3.75 + (id % 14) * .83;
+    const x = r * cos(a) + driftX * depth;
+    const y = r * sin(a) * .86 + driftY * depth;
+    center.set(x, y, depth * 2.45).multiplyScalar(unit);
+    const p = project(vector.copy(center));
+    if (p.x < -unit || p.x > width + unit || p.y < -unit || p.y > height + unit) continue;
+    ctx.globalAlpha = front ? .84 : .34 + .34 * (depth + 1) / 2;
+    rotation.makeRotationFromEuler(angles.set(a + t * .1, id * 2 + t * .08, angle));
+    cube(center, unit * size, id % 7 === 0, id, rotation);
+  }
+  ctx.globalAlpha = 1;
+}
+
+function traces(t) {
+  ctx.lineWidth = .8;
+  for (let j = 0; j < 5; j++) {
+    const r = unit * (4.9 + j * 1.48);
+    const tilt = j % 2 ? .38 : -.45;
+    ctx.beginPath();
+    for (let i = 0; i <= 120; i++) {
+      const a = tau * i / 120;
+      const p = project(vector.set(r * cos(a), r * (.35 * sin(a) + tilt * cos(a)), -unit * (2.8 + sin(a))));
+      ctx.lineTo(p.x, p.y);
+      if ((i + 7 * j) % 13 === 0) {
+        ctx.fillStyle = '#c6c9cd78';
+        ctx.fillRect(p.x - 2, p.y, 5, 1);
+        ctx.fillRect(p.x, p.y - 2, 1, 5);
+      }
+    }
+    ctx.setLineDash(j % 2 ? [2, 5] : []);
+    ctx.strokeStyle = j === 0 ? accent + '60' : '#adb3bd36';
+    ctx.stroke();
+    ctx.setLineDash([]);
+    for (let i = 0; i < 7; i++) {
+      const a = tau * i / 7 + j + t * (.14 - .021 * j);
+      const p = project(vector.set(r * cos(a), r * (.35 * sin(a) + tilt * cos(a)), -unit * (2.8 + sin(a))));
+      glow(p.x, p.y, 9, accent + 'b0');
+      ctx.fillStyle = bright;
+      ctx.fillRect(p.x - 1.5, p.y - 1.5, 3, 3);
+    }
+  }
+}
 
 function draw(t) {
   const phase = document.body.dataset.phase;
-  const accent = phase === 'solved' ? '#50ffca' : '#9d81ff';
-  if (!paused) turn += (aim - turn) * .09;
-  const azimuth = .77 + .19 * sin(.52 * t) + turn * .56;
-  camera.position.set(700 * sin(azimuth), 252 + 19 * sin(.51 * t), 700 * cos(azimuth));
-  camera.lookAt(0, 0, 0);
-  camera.updateMatrixWorld();
-  ctx.clearRect(-600, -400, 1200, 800);
-  glow([0, 0], 186, '#6745ff50');
-  for (let i = 1; i < 100; i++) {
-    const x = 227 * sin(i * i * 43.32);
-    const y = (i * 71.17 + 340 - t * (2 + i % 5) % 340) % 340 - 170;
-    ctx.fillStyle = 'rgba(186,173,255,' + (.36 + .28 * sin(i + t)) + ')';
-    ctx.fillRect(x, y, 1.6, 1.6);
+  const playing = phase === 'running' || phase === 'solved';
+  const opening = {launching: 1.65, running: .64, solved: .05}[phase] || 0;
+  if (phase === 'solved') [accent, bright, deep] = ['#50df9c', '#c1ffe5', '#087e56'];
+  else [accent, bright, deep] = ['#ff540d', '#ffc17e', '#c22400'];
+  const ease = paused ? 1 : .085;
+  live += (Number(playing) - live) * ease;
+  spread += (opening - spread) * ease;
+  driftX += (pointerX - driftX) * ease;
+  driftY += (pointerY - driftY) * ease;
+  const mobile = width <= 760;
+  unit = mobile ? Math.min(width * .132, height * .076) * (1 - live * .39)
+    : Math.min(width * .074, height * .119) * (1 - live * .21);
+  originX = width * (mobile ? .5 : .728 + .05 * live);
+  originY = (mobile ? 64 + Math.min(height * (.205 - .098 * live), 260) : height * .49) + unit * .075 * sin(t);
+  ctx.clearRect(0, 0, width, height);
+  for (let i = 0; i < 390; i++) {
+    const x = (sin(i * 7.38) * .5 + .5) * width + driftX * (i % 46);
+    const y = (cos(i * i * 5.32) * .5 + .5) * height + driftY * (i % 46);
+    ctx.fillStyle = i % 9 ? '#dbdada66' : accent;
+    ctx.fillRect(x, y, i % 9 ? 1 : 2, i % 9 ? 1 : 2);
   }
-  orbit(t, false, accent);
-  platform(t, accent);
-  for (let i = 1; i <= 42; i++) {
-    const angle = i * 9.7;
-    const radius = 32 + (i % 5) * 12;
-    const height = (t * (18 + i % 13) + i * 13) % 164;
-    const [x, y] = project(radius * cos(angle), height - 65, radius * sin(angle));
-    ctx.fillStyle = 'rgba(187,171,255,' + (.8 - height / 205) + ')';
-    ctx.fillRect(x, y, 1, 1 + i % 5);
-  }
-  crystal(t, accent);
-  orbit(t, true, accent);
+  traces(t);
+  field(t, false);
+  machine(t);
+  field(t, true);
 }
 
 const toggle = document.getElementById('motion');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 let paused = reduced.matches;
-let visible = true;
-let frame, previous, time = 0;
+let visible = true, drag, frame, previous, time = 0;
 
 function animate(now) {
   if (now - previous >= 1000 / 30 - 1) {
-    time += Math.min(now - previous, 80) / (document.body.dataset.phase === 'launching' ? 500 : 1000);
+    time += Math.min(now - previous, 80) / 1000;
     previous = now;
     draw(time);
   }
@@ -228,25 +277,49 @@ function update() {
   toggle.title = (paused ? 'Play' : 'Pause') + ' animation';
   toggle.setAttribute('aria-label', toggle.title);
   toggle.querySelector('use').setAttribute('href', paused ? '#play' : '#pause');
-  if (!visible || document.hidden) return;
-  const scale = Math.min(canvas.width / 490, canvas.height / 376);
-  ctx.setTransform(scale, 0, 0, scale, canvas.width / 2, canvas.height / 2);
+  if (!visible || document.hidden || !width || !height) return;
   draw(time);
   previous = performance.now();
   if (!paused) frame = requestAnimationFrame(animate);
 }
 
-toggle.hidden = false;
+function resize() {
+  width = canvas.clientWidth;
+  height = canvas.clientHeight;
+  if (!width || !height) return;
+  const pixelRatio = Math.min(devicePixelRatio, 1.75, Math.sqrt(2000000 / (width * height)));
+  canvas.width = Math.round(width * pixelRatio);
+  canvas.height = Math.round(height * pixelRatio);
+  ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+  ctx.lineJoin = 'round';
+  camera.aspect = width / height;
+  camera.position.z = height / (2 * Math.tan(camera.fov * PI / 360));
+  camera.updateProjectionMatrix();
+  camera.updateMatrixWorld();
+  update();
+}
+
+window.addEventListener('pointermove', e => {
+  if (drag && e.pointerId === drag.id) {
+    yaw = drag.yaw + (e.clientX - drag.x) / unit * .5;
+    pitch = drag.pitch + (e.clientY - drag.y) / unit * .5;
+    if (paused) draw(time);
+  } else if (!paused && e.pointerType === 'mouse') {
+    pointerX = e.clientX / width - .5;
+    pointerY = e.clientY / height - .5;
+  }
+});
+canvas.onpointerdown = e => {
+  if (e.button !== 0 || drag) return;
+  canvas.setPointerCapture(e.pointerId);
+  drag = {id: e.pointerId, x: e.clientX, y: e.clientY, yaw, pitch};
+};
+canvas.onlostpointercapture = () => { drag = undefined; };
+toggle.hidden = document.getElementById('rotate').hidden = false;
 toggle.onclick = () => { paused = !paused; update(); };
 reduced.onchange = () => { paused = reduced.matches; update(); };
 document.addEventListener('visibilitychange', update);
-new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; update(); }).observe(canvas);
-function resize() {
-  const ratio = Math.min(devicePixelRatio, 2);
-  canvas.width = Math.round(canvas.clientWidth * ratio);
-  canvas.height = Math.round(canvas.clientHeight * ratio);
-  update();
-}
 resize();
+new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; update(); }).observe(canvas);
 new ResizeObserver(resize).observe(canvas);
 new MutationObserver(update).observe(document.body, {attributeFilter: ['data-phase']});

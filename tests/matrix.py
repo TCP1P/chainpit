@@ -11,14 +11,14 @@ import tarfile
 import tempfile
 from pathlib import Path
 
-from compose import processes, read, run, url
+from compose import check_packaging, processes, read, run, url
 from measurements import validate
 from revision import snapshot
 
 
 def check_runtime_match(context: Path, runtime: str, chain: str) -> None:
-    """Try the exported build check with a different source revision."""
-    version = read(
+    """Require the runtime launcher and a matching exported context."""
+    launcher = [
         "docker",
         "run",
         "--rm",
@@ -27,9 +27,19 @@ def check_runtime_match(context: Path, runtime: str, chain: str) -> None:
         "--entrypoint",
         "chainpit",
         runtime,
-        "--version",
-    )
+    ]
+    version = read(*launcher, "--version")
     assert re.fullmatch(rf"chainpit \d+\.\d+\.\d+ {chain} [a-f0-9]{{64}}", version)
+    author = subprocess.run(
+        [*launcher, "shell", "--help"],
+        check=False,
+        capture_output=True,
+        text=True,
+        timeout=20,
+    )
+    assert author.returncode and "Runtime-only build" in author.stderr, (
+        "The image must use the runtime launcher without the author CLI"
+    )
     dockerfile = (context / "Dockerfile").read_text()
     assert version in dockerfile
     stale = dockerfile.replace(version, version[:-64] + "0" * 64)
@@ -84,6 +94,7 @@ def browsers(source, bundle, chain, image, client, project):
         override,
     ]
     tests = source / "tests"
+    check_packaging(compose)
     try:
         run(*compose, "up", "-d", "--pull", "never", "--wait", "--wait-timeout", "60")
         server = read(*compose, "ps", "-q", "challenge")

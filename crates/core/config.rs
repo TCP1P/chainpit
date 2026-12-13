@@ -153,6 +153,7 @@ pub struct Challenge {
 #[derive(Clone, Debug)]
 pub struct Project {
     pub root: PathBuf,
+    #[cfg(feature = "dev")]
     pub file: PathBuf,
     pub cfg: Config,
 }
@@ -548,8 +549,14 @@ impl Project {
             }
         }
         cfg.resolve_accounts(at)?;
-        Ok(Self { file, root, cfg })
+        Ok(Self {
+            #[cfg(feature = "dev")]
+            file,
+            root,
+            cfg,
+        })
     }
+    #[cfg(feature = "dev")]
     pub fn state(&self) -> PathBuf {
         self.root.join(".chainpit")
     }

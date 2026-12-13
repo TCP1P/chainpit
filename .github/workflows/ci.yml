@@ -31,8 +31,8 @@ jobs:
       - run: rustfmt --edition 2021 --check templates/solana/src/lib.rs
       - run: cargo test --locked && cargo build --locked
       - run: |
-          ruff check python templates tests docker .github/scripts
-          ruff format --check python templates tests docker .github/scripts
+          ruff check python crates/cli/src/shell.py templates tests docker .github/scripts
+          ruff format --check python crates/cli/src/shell.py templates tests docker .github/scripts
           python -m unittest discover -s .github/scripts
           mypy --ignore-missing-imports python/src
           pytest python/tests -q

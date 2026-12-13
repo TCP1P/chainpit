@@ -190,7 +190,7 @@ impl Node {
             }
         };
         if let Err(err) = result {
-            if debug && node.file().exists() {
+            if cfg!(feature = "dev") && debug && node.file().exists() {
                 // The bridge saves completed transactions even if a later hook raises.
                 if let Ok(data) = fs::read(node.file())
                     && let Ok(state) = serde_json::from_slice(&data)

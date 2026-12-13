@@ -78,14 +78,18 @@ pub fn ton_bridge() -> Result<PathBuf> {
 }
 
 pub fn py_command(p: &Project, dir: &Path) -> Result<Command> {
-    let mut cmd = Command::new(python(&p.root));
-    if p.cfg.chain == "ton" {
+    python_worker(&p.root, &p.cfg.chain, dir)
+}
+
+pub fn python_worker(root: &Path, chain: &str, dir: &Path) -> Result<Command> {
+    let mut cmd = Command::new(python(root));
+    if chain == "ton" {
         cmd.env("CHAINPIT_TON", ton_bridge()?);
     }
     if cfg!(feature = "dev") {
         cmd.env("PYTHONPATH", sdk(dir)?);
     }
-    cmd.current_dir(&p.root)
+    cmd.current_dir(root)
         .env("PYTHONIOENCODING", "utf-8")
         .env_remove("FLAG")
         .kill_on_drop(true);
@@ -308,6 +312,7 @@ pub async fn compile(p: &Project) -> Result<PathBuf> {
     tracing::info!("Contracts compiled");
     Ok(p.root.join("out"))
 }
+#[cfg(feature = "dev")]
 pub fn fingerprint(p: &Project) -> std::io::Result<u64> {
     use std::hash::{DefaultHasher, Hash, Hasher};
     fn walk(root: &Path, hash: &mut DefaultHasher) -> std::io::Result<()> {

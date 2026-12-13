@@ -13,8 +13,11 @@ use axum::{
 };
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use std::{collections::HashMap, fs, path::PathBuf, sync::Arc, time::Duration};
+use std::{collections::HashMap, path::PathBuf, sync::Arc, time::Duration};
 use tokio::sync::{Mutex, RwLock, Semaphore, watch};
+#[cfg(feature = "dev")]
+mod development;
+
 type Slot = Arc<RwLock<Node>>;
 type Reply = Result<Json<Value>, (StatusCode, String)>;
 type App = Arc<Service>;
@@ -74,7 +77,10 @@ struct Service {
     pending: Mutex<HashMap<String, Arc<Pending>>>,
     rpc_capacity: Semaphore,
     stop: tokio::sync::Notify,
+    #[cfg(feature = "dev")]
     debug: bool,
+    #[cfg(feature = "dev")]
+    watch: bool,
 }
 fn error(s: StatusCode, msg: &str) -> (StatusCode, String) {
     (s, msg.to_string())
@@ -341,16 +347,11 @@ async fn provision(
     mut stop: watch::Receiver<bool>,
 ) -> Result<Option<Value>> {
     let result = async {
-        if a.production {
-            return Node::launch(&a.p, &a.out, a.debug, stage, &mut stop).await;
+        #[cfg(feature = "dev")]
+        if !a.production {
+            return development::launch(a, stage, &mut stop).await;
         }
-        *stage.lock().await = "compiling";
-        let p = Project::load(a.p.file.clone(), false)?;
-        let out = tokio::select! {
-            _ = stop.changed() => anyhow::bail!("Launch stopped"),
-            out = project::compile(&p) => out?,
-        };
-        Node::launch(&p, &out, a.debug, stage, &mut stop).await
+        Node::launch(&a.p, &a.out, false, stage, &mut stop).await
     }
     .await;
     // Recheck under the same lock as Stop, even if deployment finished first.
@@ -371,63 +372,6 @@ async fn provision(
         slot.write().await.stop().await;
     }
     Ok(Some(info))
-}
-async fn local(a: &App, op: &str) -> Result<Value> {
-    match op {
-        "stop" => {
-            a.stop.notify_one();
-            Ok(json!({"stopping":true}))
-        }
-        "reset" => {
-            let (launch, cancelled) = Pending::new("compiling");
-            {
-                let mut pending = a.pending.lock().await;
-                ensure!(
-                    !pending.contains_key("local"),
-                    "Deployment already in progress"
-                );
-                pending.insert("local".into(), launch.clone());
-            }
-            let app = a.clone();
-            let result = tokio::spawn(async move {
-                provision(&app, "local".into(), &launch.stage, cancelled).await
-            })
-            .await??;
-            Ok(result.unwrap_or_else(|| json!({"stopped":true})))
-        }
-        "shell" | "receipts" => {
-            let slot = a
-                .slots
-                .lock()
-                .await
-                .get("local")
-                .cloned()
-                .ok_or_else(|| anyhow::anyhow!("No running instance"))?;
-            let node = slot.read().await;
-            if op == "receipts" {
-                Ok(node
-                    .state
-                    .get("receipts")
-                    .cloned()
-                    .unwrap_or_else(|| json!([])))
-            } else {
-                Ok(json!(node.file()))
-            }
-        }
-        _ => anyhow::bail!("Unknown operation"),
-    }
-}
-async fn control(State(a): State<App>, Path(op): Path<String>, h: HeaderMap) -> Reply {
-    if a.production
-        || h.get("x-chainpit-control")
-            .is_none_or(|s| s != a.secret.as_str())
-    {
-        return Err(error(StatusCode::FORBIDDEN, "Local control only"));
-    }
-    local(&a, &op)
-        .await
-        .map(Json)
-        .map_err(|e| error(StatusCode::BAD_REQUEST, &format!("{e:#}")))
 }
 async fn reap(a: &Service, check_process: bool) {
     let entries: Vec<_> = {
@@ -461,16 +405,18 @@ async fn reap(a: &Service, check_process: bool) {
     }
 }
 
-async fn supervise(a: App, watch: bool) {
-    let mut fingerprint = watch.then(|| project::fingerprint(&a.p).ok()).flatten();
+async fn supervise(a: App) {
+    #[cfg(feature = "dev")]
+    let mut fingerprint = a.watch.then(|| project::fingerprint(&a.p).ok()).flatten();
     loop {
         tokio::time::sleep(Duration::from_secs(1)).await;
         reap(&a, true).await;
-        if watch {
+        #[cfg(feature = "dev")]
+        if a.watch {
             let next = project::fingerprint(&a.p).ok();
             if next != fingerprint {
                 fingerprint = next;
-                if let Err(e) = local(&a, "reset").await {
+                if let Err(e) = development::reset(&a).await {
                     tracing::error!("Reload failed. Current instance retained. {e:#}")
                 }
             }
@@ -481,6 +427,7 @@ async fn supervise(a: App, watch: bool) {
 pub struct Options {
     pub production: bool,
     pub watch: bool,
+    #[cfg(feature = "dev")]
     pub debug: bool,
     pub json: bool,
 }
@@ -489,9 +436,11 @@ pub async fn run(p: Project, port: u16, options: Options) -> Result<()> {
     let Options {
         production,
         watch,
+        #[cfg(feature = "dev")]
         debug,
         json,
     } = options;
+    let production = !cfg!(feature = "dev") || production;
     let https = std::env::var("CHAINPIT_HTTPS").unwrap_or_else(|_| "false".into());
     if production {
         ensure!(
@@ -521,13 +470,16 @@ pub async fn run(p: Project, port: u16, options: Options) -> Result<()> {
         production,
         https: https == "true",
         secret: token(),
+        #[cfg(feature = "dev")]
         debug,
+        #[cfg(feature = "dev")]
+        watch: watch && !production,
         slots: Mutex::default(),
         pending: Mutex::default(),
         rpc_capacity: Semaphore::new(32),
         stop: Default::default(),
     });
-    let mut router = Router::new()
+    let router = Router::new()
         .route(
             "/",
             get(|| async { Html(include_str!("../../web/index.html")) }),
@@ -569,18 +521,13 @@ pub async fn run(p: Project, port: u16, options: Options) -> Result<()> {
         .route("/rpc/{id}", post(rpc))
         .route("/rpc/{id}/{*path}", get(aptos).post(aptos))
         .layer(DefaultBodyLimit::max(512 * 1024));
-    let mut status = "ready";
-    if !production {
-        if local(&a, "reset").await?.get("error").is_some() {
-            status = "setup_failed";
-        }
-        fs::create_dir_all(a.p.state())?;
-        fs::write(
-            a.p.state().join("control.json"),
-            serde_json::to_vec(&json!({"port":port,"token":a.secret}))?,
-        )?;
-        router = router.route("/local/{op}", post(control));
-    }
+    let status = "ready";
+    #[cfg(feature = "dev")]
+    let (router, status) = if production {
+        (router, status)
+    } else {
+        development::attach(&a, router, port).await?
+    };
     let app = router
         .layer(axum::middleware::map_response(
             |mut response: Response| async move {
@@ -594,7 +541,7 @@ pub async fn run(p: Project, port: u16, options: Options) -> Result<()> {
             },
         ))
         .with_state(a.clone());
-    let job = tokio::spawn(supervise(a.clone(), watch));
+    let job = tokio::spawn(supervise(a.clone()));
     let url = format!("http://localhost:{port}");
     if json {
         println!(
@@ -643,8 +590,9 @@ pub async fn run(p: Project, port: u16, options: Options) -> Result<()> {
     for s in slots.routes.into_values() {
         s.write().await.stop().await;
     }
+    #[cfg(feature = "dev")]
     if !production {
-        let _ = fs::remove_file(a.p.state().join("control.json"));
+        development::cleanup(&a);
     }
     Ok(result?)
 }

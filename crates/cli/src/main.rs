@@ -146,9 +146,23 @@ enum Action {
     Fixture,
 }
 #[cfg(feature = "dev")]
-async fn local(p: &Project, cmd: &Action) -> Result<Value> {
+async fn local(file: PathBuf, cmd: &Action) -> Result<Value> {
+    // A broken edit must not prevent inspecting or stopping the last good deployment.
+    let root = file.parent().context("config path")?;
+    let dir = root.join(".chainpit");
+    if matches!(cmd, Action::Logs { receipts: false }) {
+        return Ok(Value::String(
+            fs::read_to_string(dir.join("run.log"))
+                .context("Start chainpit run to create a log")?,
+        ));
+    }
+    let mut timeout = 120;
+    if matches!(cmd, Action::Reset) {
+        let project = Project::load(file.clone(), false)?;
+        timeout += project.cfg.instance.startup_timeout;
+    }
     let state: Value = serde_json::from_slice(
-        &fs::read(p.state().join("control.json"))
+        &fs::read(dir.join("control.json"))
             .context("No active development server. Start chainpit run first.")?,
     )?;
     let base = format!(
@@ -158,9 +172,7 @@ async fn local(p: &Project, cmd: &Action) -> Result<Value> {
     let c = reqwest::Client::builder()
         .no_proxy()
         .redirect(reqwest::redirect::Policy::none())
-        .timeout(std::time::Duration::from_secs(
-            p.cfg.instance.startup_timeout + 120,
-        ))
+        .timeout(std::time::Duration::from_secs(timeout))
         .build()?;
     if matches!(cmd, Action::Status) {
         return Ok(c
@@ -189,14 +201,13 @@ async fn local(p: &Project, cmd: &Action) -> Result<Value> {
     let v: Value = r.json().await?;
     if matches!(cmd, Action::Shell) {
         let dir = tempfile::tempdir()?;
+        let chain = v["chain"]
+            .as_str()
+            .context("Restart chainpit run to use the current shell")?;
+        let context = v["context"].as_str().context("No shell available")?;
         ensure!(
-            project::py_command(p, dir.path())?
-                .args([
-                    "-m",
-                    "chainpit.bridge",
-                    "shell",
-                    v.as_str().context("No shell available")?
-                ])
+            project::python_worker(root, chain, dir.path())?
+                .args(["-c", include_str!("shell.py"), context])
                 .status()
                 .await?
                 .success(),
@@ -268,6 +279,9 @@ async fn execute(a: Cli) -> Result<Value> {
         Action::Config { schema: true, .. } => {
             return config::schema();
         }
+        Action::Status | Action::Stop | Action::Reset | Action::Shell | Action::Logs { .. } => {
+            return local(config::find(file)?, &a.cmd).await;
+        }
         _ => {}
     }
     let p = match &a.cmd {
@@ -317,19 +331,6 @@ async fn execute(a: Cli) -> Result<Value> {
                 return Ok(json!(p.cfg));
             }
             return Ok(Value::String(toml::to_string_pretty(&p.cfg)?));
-        }
-        Action::Logs { receipts: false } => {
-            return Ok(Value::String(
-                fs::read_to_string(p.state().join("run.log"))
-                    .context("Start chainpit run to create a log")?,
-            ));
-        }
-        Action::Status
-        | Action::Stop
-        | Action::Reset
-        | Action::Shell
-        | Action::Logs { receipts: true } => {
-            return local(&p, &a.cmd).await;
         }
         Action::Test { filter } => {
             project::compile(&p).await?;

@@ -16,6 +16,12 @@ hash with the runtime's `chainpit --version`. The hash covers the launcher,
 shared Rust code, lockfile, SDK and player assets. Pin the image digest for
 the exact simulator and system dependencies. See [deployment](deployment.md).
 
+Source builds separate author tools at compile time. The Rust `dev` feature
+includes the local control routes, file watcher and embedded Python shell.
+Chain images build without `dev`. Their Python worker accepts only `deploy`
+and `verify`. This separation applies to Chainpit. See the
+[simulator assumptions](security.md#simulator-assumptions) for upstream tools.
+
 ## HTTP interface
 
 | Method and route | Purpose |

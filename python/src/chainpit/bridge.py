@@ -1,7 +1,6 @@
 """Versioned, one-shot launch bridge. Only the supervisor reads the result file."""
 
 import asyncio
-import code
 import json
 import logging
 import runpy
@@ -38,6 +37,8 @@ def deploy_challenge(ctx: Context, script: str) -> None:
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     mode, filename = sys.argv[1:]
+    if mode not in ("deploy", "verify"):
+        raise SystemExit("Expected deploy or verify")
     path = Path(filename)
     state = json.loads(path.read_text(encoding="utf-8"))
     if mode == "deploy" and state["config"]["chain"] in ("solana", "aptos"):
@@ -45,16 +46,6 @@ def main() -> None:
 
         initialize(state)
     ctx = Context(state)
-    if mode == "shell":
-        code.interact(
-            "Chainpit development shell · ctx, player, client",
-            local={
-                "ctx": ctx,
-                "player": ctx.player,
-                "client": ctx.client,
-            },
-        )
-        return
     sys.path.insert(0, str(Path.cwd()))
     if mode == "verify":
         with redirect_stdout(sys.stderr):

@@ -83,23 +83,23 @@ Run `chainpit bench --json` on the event host. It starts 0, 1 and 5
 instances in separate runs, one simulator at a time, then samples the
 launcher and live simulators for two seconds. Counts above capacity are skipped.
 
-[Local measurements](benchmarks.json) from 2026-12-12 use development
+[Local measurements](benchmarks.json) from 2026-12-13 use development
 launchers with no player traffic. RSS and temporary disk sizes are in MiB.
 CPU is the total over five active instances, with 100% per logical core.
 Startup is for one instance and cleanup for five, both in milliseconds.
 
 | Chain | Idle RSS | 1 RSS | 5 RSS | CPU % | 5 disk | Start | Cleanup | Image MiB |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| evm | 10.2 | 31.8 | 111.9 | 0.0 | 0.3 | 1210 | 12 | 316 |
-| bitcoin | 9.8 | 69.0 | 299.3 | 2.0 | 86.2 | 2998 | 34 | 201 |
-| solana | 10.1 | 102.9 | 426.7 | 2.0 | 0.3 | 1923 | 38 | 394 |
-| near | 10.0 | 134.8 | 644.2 | 108.3 | 30.5 | 12224 | 176 | 303 |
-| cosmos | 10.0 | 169.1 | 870.2 | 64.4 | 18.2 | 11891 | 77 | 413 |
-| ton | 9.9 | 184.1 | 828.4 | 3.5 | 0.3 | 3184 | 56 | 392 |
-| starknet | 9.8 | 201.7 | 959.8 | 0.0 | 0.3 | 8395 | 78 | 445 |
-| polkadot | 10.0 | 194.9 | 758.9 | 1.0 | 9.6 | 7769 | 66 | 527 |
-| sui | 9.9 | 412.4 | 2106.6 | 74.2 | 38.8 | 3332 | 174 | 439 |
-| aptos | 9.8 | 981.0 | 5425.5 | 141.2 | 97.5 | 22944 | 568 | 471 |
+| evm | 10.3 | 31.2 | 109.6 | 0.5 | 0.3 | 995 | 8 | 316 |
+| bitcoin | 10.3 | 69.6 | 299.4 | 2.0 | 86.3 | 2974 | 33 | 201 |
+| solana | 10.4 | 103.1 | 427.5 | 1.5 | 0.3 | 1965 | 40 | 394 |
+| near | 10.5 | 133.1 | 636.8 | 63.7 | 22.3 | 2934 | 74 | 303 |
+| cosmos | 10.3 | 155.7 | 875.2 | 60.3 | 18.1 | 10262 | 71 | 413 |
+| ton | 10.0 | 183.4 | 862.1 | 0.0 | 0.3 | 1120 | 65 | 392 |
+| starknet | 10.2 | 202.1 | 960.3 | 0.0 | 0.3 | 10677 | 109 | 445 |
+| polkadot | 10.4 | 207.6 | 753.3 | 2.0 | 9.6 | 7988 | 67 | 527 |
+| sui | 10.3 | 411.8 | 2086.4 | 63.2 | 37.8 | 2705 | 173 | 440 |
+| aptos | 10.3 | 972.1 | 4900.9 | 144.0 | 92.4 | 22394 | 502 | 471 |
 
 All engines ran on Linux x64 in Docker Desktop with two CPUs and 3 GiB,
 raised to 9 GiB for Aptos. Image sizes come from Docker's local size

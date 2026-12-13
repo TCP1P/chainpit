@@ -15,15 +15,15 @@ fmt:
     cargo fmt --all
     rustfmt --edition 2024 templates/near/src/lib.rs templates/cosmos/src/lib.rs templates/polkadot/src/lib.rs
     rustfmt --edition 2021 templates/solana/src/lib.rs
-    uv run --no-project ruff format python templates tests docker .github/scripts
+    uv run --no-project ruff format python crates/cli/src/shell.py templates tests docker .github/scripts
 
 lint:
     cargo fmt --all --check
     rustfmt --edition 2024 --check templates/near/src/lib.rs templates/cosmos/src/lib.rs templates/polkadot/src/lib.rs
     rustfmt --edition 2021 --check templates/solana/src/lib.rs
     cargo clippy --locked --all-targets -- -D warnings
-    uv run --no-project ruff check python templates tests docker .github/scripts
-    uv run --no-project ruff format --check python templates tests docker .github/scripts
+    uv run --no-project ruff check python crates/cli/src/shell.py templates tests docker .github/scripts
+    uv run --no-project ruff format --check python crates/cli/src/shell.py templates tests docker .github/scripts
     uv run --no-project mypy --ignore-missing-imports python/src
 
 test-python:

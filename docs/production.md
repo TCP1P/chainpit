@@ -5,7 +5,8 @@ Linux host, deploy one Compose service per challenge, run a full event at
 the advertised player cap and recover from failure using the documented steps.
 
 **Status: open.** The [source candidate](acceptance.md) passed the sample
-workflows and EVM recovery drill. Event sizing and registry checks remain open.
+workflows and EVM recovery drill. Player permissions, event sizing and
+registry checks remain open.
 Repeat the checks on the candidate being shipped. A skipped check stays open.
 
 ## Exit criteria
@@ -16,6 +17,11 @@ Repeat the checks on the candidate being shipped. A skipped check stays open.
 - [x] **Player workflow.** On all ten offline engines, verify launch, restoration,
   signed completion, flag retrieval and expiry at desktop and phone widths.
   Verify two concurrent players have independent balances, progress and cleanup.
+- [ ] **Player permissions.** For each deployed engine version, record the
+  approved player operations and the evidence that the event deployment
+  enforces them. Keep development and provisioning controls private.
+  [Packaging and gameplay checks](security.md#simulator-assumptions) cover
+  only part of this requirement.
 - [ ] **Capacity.** Measure CPU, peak memory, disk, startup and cleanup at 0, 1
   and 5 players. With the event's actual contracts, sustain the configured cap
   for a full session lifetime, then refill all slots. Record p95 latency and

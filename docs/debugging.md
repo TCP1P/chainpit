@@ -47,6 +47,11 @@ Fix the script and run `chainpit reset` to retry.
 - Verification timeout → time the Python imports and read-only queries. Set instance.verify_timeout for slower hosts.
 - Rebuild failed → watch keeps the last successful deployment.
 
+If `chainpit.toml` contains an error, run `chainpit logs` for the diagnostic.
+The source CLI can still show status and receipts, open the last working
+shell and stop the server while the file is invalid. Reset checks the edited
+file first. With `--watch`, saving a correction retries the deployment.
+
 During a rebuild, **Stop** in the browser cancels the replacement and closes
 the previous instance. The development server keeps watching. Edit a source
 file or use `chainpit reset` to start again.

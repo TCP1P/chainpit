@@ -76,6 +76,12 @@ The Solana fixture test checks offline accounts, hook order and export.
 Use the running HTTP server for browser testing. Opening web/index.html directly
 only displays startup instructions.
 
+Before startup, the matrix checks that the runtime rejects the author shell
+command. It then checks the rendered Compose service and image.
+It requires one challenge service, the production launcher and only TCP 8080
+as a published container port. This checks packaging. It does not establish
+which operations an emulator accepts through the gateway.
+
 The matrix runs tests/connection.py on each packaged service. **Test connection**
 sends one read to the player endpoint. The test restores a running session,
 uses the matching lifecycle image to sign the sample transaction, checks the

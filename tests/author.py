@@ -475,6 +475,57 @@ def test_custom_setup_and_direct_pytest(tmp_path):
 
 
 @pytest.mark.skipif(not shutil.which("forge"), reason="requires Foundry")
+def test_watch_invalid_config(tmp_path):
+    run(tmp_path, "new", "edit")
+    root = tmp_path / "edit"
+    config = root / "chainpit.toml"
+    original = config.read_text()
+    nested = root / "src"
+    server = subprocess.Popen(
+        [cli, "run", "--watch", "--port", "0", "--json"],
+        cwd=root,
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        assert (
+            server.stdout and json.loads(server.stdout.readline())["status"] == "ready"
+        )
+        before = json.loads(run(nested, "status", "--json"))["instance"]
+        config.write_text(original + "\n[instance]\ntimeout =\n")
+        for _ in range(60):
+            if "Reload failed" in run(nested, "logs"):
+                break
+            time.sleep(0.25)
+        else:
+            pytest.fail("Missing configuration error in the watch log")
+        assert "chainpit.toml" in run(nested, "reset", success=False)
+        current = json.loads(run(tmp_path, "status", "--config", config, "--json"))
+        assert current["instance"]["rpc"] == before["rpc"]
+        receipts = json.loads(run(nested, "logs", "--receipts", "--json"))
+        assert receipts[0]["contract"] == before["target"]
+        assert "evm" in run(nested, "shell", stdin='print(ctx.config["chain"])\n')
+        config.write_text(original + "\n[instance]\ntimeout = 600\n")
+        for _ in range(90):
+            state = json.loads(run(nested, "status", "--json"))
+            if state["timeout"] == 600:
+                assert state["instance"]["rpc"] != before["rpc"]
+                break
+            time.sleep(0.25)
+        else:
+            pytest.fail("Correcting chainpit.toml did not restart the instance")
+        config.write_text(original + "\n[instance]\ntimeout = 0\n")
+        run(nested, "stop")
+        assert server.wait(timeout=15) == 0
+        assert "Reload failed" in run(nested, "logs")
+    finally:
+        if server.poll() is None:
+            config.write_text(original)
+            run(root, "stop")
+            server.wait(timeout=15)
+
+
+@pytest.mark.skipif(not shutil.which("forge"), reason="requires Foundry")
 def test_local_workflow(tmp_path):
     run(tmp_path, "new", "hello")
     root = tmp_path / "hello"

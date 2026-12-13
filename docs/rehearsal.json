@@ -129,5 +129,50 @@
         "writable_bytes": 20480
       }
     }
+  },
+  "source_e6ad541": {
+    "date": "2026-12-13",
+    "commit": "e6ad541c658fa7cd92670916eacd6bfc83532734",
+    "runtime_id": "sha256:6f012e5f4159d4b33ff2d9728737cccceb8df3bca5d72bbb9955d645d3cc1d9b",
+    "runtime_bytes": 331270130,
+    "challenge_id": "sha256:9823e7b2324a8f663c2db920299031bf74e3005334fe682c952ac44034542b3f",
+    "group_startup_seconds": [
+      2.91,
+      2.87,
+      2.87,
+      2.87,
+      8.935
+    ],
+    "group_cleanup_seconds": [
+      0.02,
+      0.02,
+      0.02,
+      0.02,
+      0.012
+    ],
+    "rpc_reads": 8745,
+    "rpc_p95_ms": 34.5,
+    "failed_reads": 0,
+    "slots_recovered_after_expiry": 5,
+    "container": {
+      "before": {
+        "cpu_us": 5708266,
+        "peak_bytes": 268701696,
+        "memory_bytes": 10145792,
+        "writable_bytes": 20480
+      },
+      "loaded": {
+        "cpu_us": 12306868,
+        "peak_bytes": 270307328,
+        "memory_bytes": 32735232,
+        "writable_bytes": 81920
+      },
+      "expired": {
+        "cpu_us": 22287203,
+        "peak_bytes": 270307328,
+        "memory_bytes": 8871936,
+        "writable_bytes": 20480
+      }
+    }
   }
 }

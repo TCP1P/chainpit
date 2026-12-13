@@ -2,7 +2,13 @@ import asyncio
 
 import pytest
 
-from chainpit import Account, Context, Receipt
+from chainpit import Account, Context, Receipt, bridge
+
+
+def test_worker_rejects_author_modes(monkeypatch):
+    monkeypatch.setattr("sys.argv", ["bridge", "shell", "unused.json"])
+    with pytest.raises(SystemExit, match="Expected deploy or verify"):
+        bridge.main()
 
 
 def test_version():

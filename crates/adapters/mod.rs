@@ -122,9 +122,16 @@ impl Node {
     }
     #[cfg(feature = "dev")]
     pub async fn start(p: &Project, out: &Path, debug: bool) -> Result<Self> {
-        Self::launch(p, out, debug, &Progress::new("starting")).await
+        let (_keep, mut stop) = tokio::sync::watch::channel(false);
+        Self::launch(p, out, debug, &Progress::new("starting"), &mut stop).await
     }
-    pub async fn launch(p: &Project, out: &Path, debug: bool, progress: &Progress) -> Result<Self> {
+    pub async fn launch(
+        p: &Project,
+        out: &Path,
+        debug: bool,
+        progress: &Progress,
+        stop: &mut tokio::sync::watch::Receiver<bool>,
+    ) -> Result<Self> {
         *progress.lock().await = "starting";
         let dir = tempfile::Builder::new().prefix("chainpit-").tempdir()?;
         let port = std::net::TcpListener::bind("127.0.0.1:0")?
@@ -136,7 +143,10 @@ impl Node {
         let mut cmd = if chain == "evm" {
             evm::command(p, dir.path(), port)
         } else {
-            native::command(p, dir.path(), port, auth.as_deref()).await?
+            tokio::select! {
+                _ = stop.changed() => bail!("Launch stopped"),
+                command = native::command(p, dir.path(), port, auth.as_deref()) => command?,
+            }
         };
         let log = fs::File::create(dir.path().join("node.log"))?;
         let child = cmd
@@ -169,13 +179,16 @@ impl Node {
             auth,
             error: None,
         };
-        let result = timeout(
-            Duration::from_secs(p.cfg.instance.startup_timeout),
-            node.setup(p, out, progress),
-        )
-        .await
-        .context("Provisioning timed out")
-        .and_then(|s| s);
+        let limit = Duration::from_secs(p.cfg.instance.startup_timeout);
+        let result = tokio::select! {
+            _ = stop.changed() => {
+                node.stop().await;
+                bail!("Launch stopped")
+            }
+            result = timeout(limit, node.setup(p, out, progress)) => {
+                result.context("Provisioning timed out").and_then(|s| s)
+            }
+        };
         if let Err(err) = result {
             if debug && node.file().exists() {
                 // The bridge saves completed transactions even if a later hook raises.

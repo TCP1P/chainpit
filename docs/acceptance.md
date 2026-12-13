@@ -3,9 +3,10 @@
 The [production readiness goal](production.md) remains open. EVM is the primary
 target. Other adapters are [experimental](chains.md).
 
-All 16 [UI candidate jobs at ebe18fb](https://github.com/TCP1P/chainpit/actions/runs/49056313391)
+All 16 [candidate jobs at 93f0833](https://github.com/TCP1P/chainpit/actions/runs/49058758553)
 passed, including all ten engine integrations, Counter and three platform builds.
-This revision predates the SDK payment helper and runtime compatibility check.
+The platform wheels matched the archived binaries. All nine bundle files
+matched their checksums. This run predates the watch cancellation change.
 
 All 16 [CI jobs for 2.0.0](https://github.com/TCP1P/chainpit/actions/runs/48975104048)
 passed. The [release run](https://github.com/TCP1P/chainpit/actions/runs/48975104035)
@@ -52,10 +53,17 @@ Linux runtime. Docker rejected the tagged 2.0.0 runtime, a different chain
 and an altered source hash. The Windows wheel installed its exact CLI and
 generated all ten projects.
 
-An intermittent browser stop left one Anvil process running, so the next
-five-player run hit capacity. With explicit stop and status checks, 15
-browser runs and 10 groups of five players left no processes behind.
+One Compose browser stop left an Anvil process running. The next five-player
+run hit capacity. Thirty repetitions of the original sequence at `93f0833`
+each ended with zero Anvil processes and five successful player launches.
 The cause remains unconfirmed. The matrix now checks the process list.
+
+Separately, Stop during a watch rebuild used to leave the replacement active.
+On Windows, the local cancellation test stopped both instances, launched
+a fresh one and removed both temporary directories on mid-build shutdown.
+The fix passed `just ci`, all ten production feature checks and the offline
+EVM matrix (input hash `f6360a915074`). Five players used 110 MiB of resident
+memory in total. Cleanup took 10 ms.
 
 The source build passed `just ci` and the offline EVM matrix with benchmarks
 (input hash `7c3e9fe7a572`). Anvil confirmed deployer and Alice payments,
@@ -88,9 +96,9 @@ on the same image brought back all five slots. Both groups of five completed.
 The [documented rollback](deployment.md#roll-back-a-local-build) also restored
 the original image ID and objective after a second build. Five players finished.
 
-## Full-session EVM rehearsal · 2026-12-12
+## Full-session EVM rehearsals · 2026-12-12–13
 
-Both builds ran the generated practice challenge on Docker Desktop with a
+All three builds ran the generated practice challenge on Docker Desktop with a
 two-CPU, 1 GiB limit each. Five players held their slots for 30 minutes,
 read the chain ID over HTTPS about once per second and signed transactions
 halfway through. All retrieved the flag. After expiry no Anvil processes
@@ -100,9 +108,10 @@ remained and five new players completed on each build.
 |---|---:|---:|---:|---:|
 | 2.0.0 | 8,880 | 0 | 15.8 ms | 3.59 s |
 | e1e7e02 | 8,870 | 0 | 18.3 ms | 3.66 s |
+| 93f0833 | 8,735 | 0 | 36.0 ms | 4.09 s |
 
-The candidate container used 12.8 CPU seconds from launch through expiry.
-Memory peaked at 259 MiB and fell to 12 MiB. The writable layer returned
+The `93f0833` container used 13.8 CPU seconds from launch through expiry.
+Memory peaked at 258 MiB and fell to 13 MiB. The writable layer returned
 from 80 to 20 KiB. [Image IDs and counters](rehearsal.json) exclude the proxy
 and clients. Repeat with the event's actual contracts and traffic before sizing.
 

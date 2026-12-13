@@ -27,7 +27,7 @@ the exact simulator and system dependencies. See [deployment](deployment.md).
 | GET /api/status | Session, proof challenge and current instance |
 | POST /api/start | Submit a proof nonce and launch |
 | POST /api/flag | Check authoritative completion |
-| POST /api/stop | End the current instance |
+| POST /api/stop | Stop the current instance and cancel a pending launch or replacement |
 | POST /rpc/{id} | Chain-specific JSON-RPC |
 | GET or POST /rpc/{id}/v1/... | Selected Aptos REST operations |
 
@@ -39,6 +39,8 @@ Status includes the public objective and lifetime in seconds. While a launch
 is pending, poll status for `stage` (compiling, starting, initializing,
 deploying or verifying). A reload can resume this view. A successful watch
 rebuild replaces the displayed configuration and credentials together.
+Stop waits for the pending launch to exit. A cancelled start returns HTTP 409.
+Shutdown stops the watcher and cancels outstanding deployments.
 During play, the browser refreshes status every 15 seconds to clear ended
 sessions after another tab stops the instance or the service restarts.
 

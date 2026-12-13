@@ -1,5 +1,4 @@
 {
-  "date": "2026-12-12",
   "host": "Docker Desktop on Windows x64, Linux containers",
   "cpus": 2,
   "memory_limit_bytes": 1073741824,
@@ -38,7 +37,8 @@
     "rpc_reads": 8880,
     "rpc_p95_ms": 15.8,
     "failed_reads": 0,
-    "slots_recovered_after_expiry": 5
+    "slots_recovered_after_expiry": 5,
+    "date": "2026-12-12"
   },
   "candidate": {
     "commit": "e1e7e02b14caec208e68695638350b198fcb4a5e",
@@ -80,6 +80,52 @@
         "cpu_us": 18656280,
         "peak_bytes": 271302656,
         "memory_bytes": 12484608,
+        "writable_bytes": 20480
+      }
+    },
+    "date": "2026-12-12"
+  },
+  "source_93f0833": {
+    "date": "2026-12-13",
+    "commit": "93f0833c70ae91008150b6ac52a524a3f7e55b29",
+    "runtime_id": "sha256:0f979092a6f3c9bba654489a510e527daafb42d385a97755c5b467799cbbf796",
+    "runtime_bytes": 331229210,
+    "challenge_id": "sha256:27239e4e70540ce7082e2c38bcbb2c95adccc33d6dfd2f2bf36a9bc5be9c46f5",
+    "group_startup_seconds": [
+      2.89,
+      2.88,
+      2.9,
+      2.89,
+      4.089
+    ],
+    "group_cleanup_seconds": [
+      0.03,
+      0.03,
+      0.02,
+      0.02,
+      0.012
+    ],
+    "rpc_reads": 8735,
+    "rpc_p95_ms": 36.0,
+    "failed_reads": 0,
+    "slots_recovered_after_expiry": 5,
+    "container": {
+      "before": {
+        "cpu_us": 5726785,
+        "peak_bytes": 269299712,
+        "memory_bytes": 10678272,
+        "writable_bytes": 20480
+      },
+      "loaded": {
+        "cpu_us": 12303716,
+        "peak_bytes": 270413824,
+        "memory_bytes": 32677888,
+        "writable_bytes": 81920
+      },
+      "expired": {
+        "cpu_us": 19557229,
+        "peak_bytes": 270413824,
+        "memory_bytes": 13504512,
         "writable_bytes": 20480
       }
     }

@@ -14,7 +14,7 @@ use axum::{
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{collections::HashMap, fs, path::PathBuf, sync::Arc, time::Duration};
-use tokio::sync::{Mutex, RwLock, Semaphore};
+use tokio::sync::{Mutex, RwLock, Semaphore, watch};
 type Slot = Arc<RwLock<Node>>;
 type Reply = Result<Json<Value>, (StatusCode, String)>;
 type App = Arc<Service>;
@@ -43,6 +43,27 @@ impl Slots {
     }
 }
 
+struct Pending {
+    stage: Progress,
+    stop: watch::Sender<bool>,
+}
+
+impl Pending {
+    fn new(stage: &'static str) -> (Arc<Self>, watch::Receiver<bool>) {
+        let (stop, receiver) = watch::channel(false);
+        let launch = Self {
+            stage: Progress::new(stage),
+            stop,
+        };
+        (Arc::new(launch), receiver)
+    }
+
+    fn cancel(&self) -> watch::Sender<bool> {
+        let _ = self.stop.send(true);
+        self.stop.clone()
+    }
+}
+
 struct Service {
     p: Project,
     out: PathBuf,
@@ -50,7 +71,7 @@ struct Service {
     https: bool,
     secret: String,
     slots: Mutex<Slots>,
-    pending: Mutex<HashMap<String, Arc<Progress>>>,
+    pending: Mutex<HashMap<String, Arc<Pending>>>,
     rpc_capacity: Semaphore,
     stop: tokio::sync::Notify,
     debug: bool,
@@ -78,15 +99,15 @@ fn puzzle(a: &Service, sid: &str) -> String {
 }
 async fn status(State(a): State<App>, h: HeaderMap) -> Response {
     let sid = session(&a, &h).unwrap_or_else(token);
-    let stage = a.pending.lock().await.get(&sid).cloned();
+    let launch = a.pending.lock().await.get(&sid).cloned();
     let slot = a.slots.lock().await.get(&sid).cloned();
     let mut value = json!({
         "name":a.p.cfg.name, "chain":a.p.cfg.chain, "objective":a.p.cfg.objective,
         "timeout":a.p.cfg.instance.timeout, "challenge":puzzle(&a,&sid),
         "development":!a.production
     });
-    if let Some(stage) = stage {
-        value["stage"] = json!(*stage.lock().await);
+    if let Some(launch) = launch {
+        value["stage"] = json!(*launch.stage.lock().await);
     }
     if let Some(s) = slot {
         let n = s.read().await;
@@ -147,9 +168,16 @@ async fn action(
         ));
     }
     if op == "stop" {
+        // Stop both the visible instance and any replacement still being built.
+        let pending = a.pending.lock().await;
+        let stop = pending.get(&key).map(|p| p.cancel());
         let old = a.slots.lock().await.remove(&key);
+        drop(pending);
         if let Some(s) = old {
             s.write().await.stop().await;
+        }
+        if let Some(tx) = stop {
+            tx.closed().await;
         }
         return Ok(Json(json!({"stopped":true})));
     }
@@ -165,7 +193,7 @@ async fn action(
             return Err(error(StatusCode::FORBIDDEN, "Invalid proof"));
         }
     }
-    let stage = Arc::new(Progress::new("starting"));
+    let (launch, cancelled) = Pending::new("starting");
     // A player can retry between the countdown ending and the next cleanup tick.
     reap(&a, false).await;
     {
@@ -183,27 +211,17 @@ async fn action(
                 "All instances are in use. Try again shortly.",
             ));
         }
-        pending.insert(key.clone(), stage.clone());
+        pending.insert(key.clone(), launch.clone());
     }
     // Own the launch task so a disconnected browser cannot leave a reservation behind.
     tokio::spawn(async move {
-        let result = if a.production {
-            Node::launch(&a.p, &a.out, a.debug, &stage).await
-        } else {
-            reload(&a, &stage).await
-        };
-        let mut pending = a.pending.lock().await;
-        pending.remove(&key);
-        match result {
-            Ok(n) => {
-                let info = n.public();
-                a.slots.lock().await.insert(key, n);
-                Ok(Json(info))
-            }
+        match provision(&a, key, &launch.stage, cancelled).await {
+            Ok(Some(info)) => Ok(Json(info)),
+            Ok(None) => Err(error(StatusCode::CONFLICT, "Launch stopped.")),
             Err(e) => {
                 if a.production {
                     // Author exceptions can contain private deployment inputs.
-                    let stage = *stage.lock().await;
+                    let stage = *launch.stage.lock().await;
                     tracing::error!(chain = %a.p.cfg.chain, stage, "Instance setup failed");
                 } else {
                     tracing::error!("{e:#}");
@@ -316,11 +334,43 @@ async fn aptos(
     }
     (status, headers, bytes).into_response()
 }
-async fn reload(a: &App, stage: &Progress) -> Result<Node> {
-    *stage.lock().await = "compiling";
-    let p = Project::load(a.p.file.clone(), false)?;
-    let out = project::compile(&p).await?;
-    Node::launch(&p, &out, a.debug, stage).await
+async fn provision(
+    a: &App,
+    key: String,
+    stage: &Progress,
+    mut stop: watch::Receiver<bool>,
+) -> Result<Option<Value>> {
+    let result = async {
+        if a.production {
+            return Node::launch(&a.p, &a.out, a.debug, stage, &mut stop).await;
+        }
+        *stage.lock().await = "compiling";
+        let p = Project::load(a.p.file.clone(), false)?;
+        let out = tokio::select! {
+            _ = stop.changed() => anyhow::bail!("Launch stopped"),
+            out = project::compile(&p) => out?,
+        };
+        Node::launch(&p, &out, a.debug, stage, &mut stop).await
+    }
+    .await;
+    // Recheck under the same lock as Stop, even if deployment finished first.
+    let mut pending = a.pending.lock().await;
+    pending.remove(&key);
+    if *stop.borrow() {
+        drop(pending);
+        if let Ok(mut node) = result {
+            node.stop().await;
+        }
+        return Ok(None);
+    }
+    let node = result?;
+    let info = node.public();
+    let old = a.slots.lock().await.insert(key, node);
+    drop(pending);
+    if let Some(slot) = old {
+        slot.write().await.stop().await;
+    }
+    Ok(Some(info))
 }
 async fn local(a: &App, op: &str) -> Result<Value> {
     match op {
@@ -329,26 +379,21 @@ async fn local(a: &App, op: &str) -> Result<Value> {
             Ok(json!({"stopping":true}))
         }
         "reset" => {
-            let stage = Arc::new(Progress::new("compiling"));
+            let (launch, cancelled) = Pending::new("compiling");
             {
                 let mut pending = a.pending.lock().await;
                 ensure!(
                     !pending.contains_key("local"),
                     "Deployment already in progress"
                 );
-                pending.insert("local".into(), stage.clone());
+                pending.insert("local".into(), launch.clone());
             }
-            let result = reload(a, &stage).await;
-            let mut pending = a.pending.lock().await;
-            pending.remove("local");
-            let n = result?;
-            let value = n.public();
-            let old = a.slots.lock().await.insert("local".into(), n);
-            drop(pending);
-            if let Some(o) = old {
-                o.write().await.stop().await;
-            }
-            Ok(value)
+            let app = a.clone();
+            let result = tokio::spawn(async move {
+                provision(&app, "local".into(), &launch.stage, cancelled).await
+            })
+            .await??;
+            Ok(result.unwrap_or_else(|| json!({"stopped":true})))
         }
         "shell" | "receipts" => {
             let slot = a
@@ -578,9 +623,22 @@ pub async fn run(p: Project, port: u16, options: Options) -> Result<()> {
                 _ = tokio::signal::ctrl_c() => {},
                 _ = done.stop.notified() => {},
             }
+            // A watch rebuild can outlive its supervisor. Wait for its simulator
+            // and temporary directory before shutting down the Tokio runtime.
+            job.abort();
+            let _ = job.await;
+            let stops: Vec<_> = done
+                .pending
+                .lock()
+                .await
+                .values()
+                .map(|p| p.cancel())
+                .collect();
+            for stop in stops {
+                stop.closed().await;
+            }
         })
         .await;
-    job.abort();
     let slots = std::mem::take(&mut *a.slots.lock().await);
     for s in slots.routes.into_values() {
         s.write().await.stop().await;

@@ -47,6 +47,10 @@ Fix the script and run `chainpit reset` to retry.
 - Verification timeout → time the Python imports and read-only queries. Set instance.verify_timeout for slower hosts.
 - Rebuild failed → watch keeps the last successful deployment.
 
+During a rebuild, **Stop** in the browser cancels the replacement and closes
+the previous instance. The development server keeps watching. Edit a source
+file or use `chainpit reset` to start again.
+
 Use `chainpit reset` for clean state and `chainpit stop` or Ctrl+C to exit.
 Local controls are available only on the development launcher.
 Plain status shows public addresses. Treat JSON status and reset output as

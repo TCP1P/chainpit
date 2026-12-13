@@ -9,6 +9,7 @@ import sys
 import time
 from collections import Counter
 from pathlib import Path
+from urllib.request import Request, urlopen
 
 import pytest
 from revision import collect, validate_image, validate_release
@@ -480,6 +481,9 @@ def test_local_workflow(tmp_path):
     server = subprocess.Popen(
         [cli, "run", "--watch", "--json", "--port", "0"],
         cwd=root,
+        env=dict(
+            os.environ, TMPDIR=str(tmp_path), TEMP=str(tmp_path), TMP=str(tmp_path)
+        ),
         stdout=subprocess.PIPE,
         text=True,
     )
@@ -535,6 +539,9 @@ def test_local_workflow(tmp_path):
             time.sleep(0.25)
         else:
             pytest.fail("Working code did not trigger a new deployment")
+        check_stop_during_rebuild(root, ready["url"])
+        pause_rebuild(root, "quitting")
+        assert len(list(tmp_path.glob("chainpit-*"))) == 2
     finally:
         if server.poll() is None:
             if (root / ".chainpit/control.json").exists():
@@ -542,6 +549,42 @@ def test_local_workflow(tmp_path):
             else:
                 server.terminate()
             server.wait(timeout=15)
+    assert not list(tmp_path.glob("chainpit-*"))
+
+
+def pause_rebuild(root, marker):
+    (root / "deploy.py").write_text(
+        "import time\n"
+        "from pathlib import Path\n"
+        "def deploy(ctx):\n"
+        f"    if not Path('{marker}').exists():\n"
+        f"        Path('{marker}').touch()\n"
+        "        time.sleep(30)\n"
+        "    return ctx.deploy('Setup')\n"
+    )
+    for _ in range(200):
+        if (root / marker).exists():
+            break
+        time.sleep(0.1)
+    assert (root / marker).exists()
+    state = json.loads(run(root, "status", "--json"))
+    assert state.get("instance") and state["stage"] == "deploying"
+
+
+def check_stop_during_rebuild(root, url):
+    """A stopped watch deployment must never replace the old instance."""
+    pause_rebuild(root, "deploying")
+    request = Request(
+        url + "/api/stop",
+        data=b"{}",
+        headers={"Content-Type": "application/json", "X-Chainpit": "1"},
+    )
+    with urlopen(request, timeout=10) as response:
+        assert json.load(response)["stopped"]
+    state = json.loads(run(root, "status", "--json"))
+    assert "stage" not in state and "instance" not in state
+    assert not list(root.parent.glob("chainpit-*"))
+    assert json.loads(run(root, "reset", "--json"))["target"]
 
 
 @pytest.mark.skipif(not shutil.which("forge"), reason="requires Foundry")

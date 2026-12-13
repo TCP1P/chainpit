@@ -13,6 +13,12 @@ def read(*args):
     return subprocess.check_output(args, text=True).strip()
 
 
+def processes(server: str) -> set[str]:
+    """Track simulator processes independently of the launcher and health probes."""
+    rows = read("docker", "top", server, "-eo", "pid,comm").splitlines()[1:]
+    return {line.split()[0] for line in rows if line.split()[1] != "chainpit"}
+
+
 def url(server):
     endpoint = "http://" + read("docker", "port", server, "8080/tcp")
     for _ in range(60):

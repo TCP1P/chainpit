@@ -12,6 +12,14 @@ use std::{
 use tokio::process::Command;
 include!(concat!(env!("OUT_DIR"), "/assets.rs"));
 
+pub fn runtime_id(chain: &str) -> String {
+    format!(
+        "chainpit {} {chain} {}",
+        env!("CARGO_PKG_VERSION"),
+        env!("CHAINPIT_SOURCE")
+    )
+}
+
 pub fn tool(name: &str) -> PathBuf {
     let exe = format!("{name}{}", std::env::consts::EXE_SUFFIX);
     if let Some(p) = std::env::var_os("PATH").and_then(|paths| {

@@ -20,6 +20,15 @@ def launch(base, timeout=100):
         if hashlib.sha256(f"{proof}:{n}".encode()).digest()[:2] < b"\x00\x04"
     )
     response = user.post(base + "/api/start", json={"nonce": nonce}, timeout=timeout)
+    if response.status_code == 409:
+        user.close()
+        if response.text.startswith("All instances"):
+            raise AssertionError(
+                "Launch refused because the service was already at capacity"
+            )
+        raise AssertionError(
+            "Launch refused because this player was already starting or running"
+        )
     response.raise_for_status()
     info = response.json()
     assert (

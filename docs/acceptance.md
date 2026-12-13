@@ -3,14 +3,18 @@
 The [production readiness goal](production.md) remains open. EVM is the primary
 target. Other adapters are [experimental](chains.md).
 
-All 16 [candidate jobs at 6ea7699](https://github.com/TCP1P/chainpit/actions/runs/48991182965)
+All 16 [UI candidate jobs at ebe18fb](https://github.com/TCP1P/chainpit/actions/runs/49056313391)
 passed, including all ten engine integrations, Counter and three platform builds.
-This revision includes changes after 2.0.0.
+This revision predates the SDK payment helper and runtime compatibility check.
 
 All 16 [CI jobs for 2.0.0](https://github.com/TCP1P/chainpit/actions/runs/48975104048)
 passed. The [release run](https://github.com/TCP1P/chainpit/actions/runs/48975104035)
 verified all ten practice challenges and published the GitHub downloads.
-PyPI rejected the upload because no matching Trusted Publisher was registered.
+The [GHCR run](https://github.com/TCP1P/chainpit/actions/runs/49056815077)
+published all ten saved 2.0.0 images and verified the pulled IDs against
+the release on December 13. Package visibility was unchanged. These images
+predate the black player UI. PyPI rejected the upload because no matching
+Trusted Publisher was registered.
 
 The [quick start](../README.md#quick-start) installed 2.0.0 from GitHub on
 Windows and Linux x64. The macOS arm64 download matched the released wheel.
@@ -19,6 +23,8 @@ digests and the published Docker IDs. Each loaded with the expected SDK and
 simulator executable. Offline CPython 3.13 installs passed on Windows and Linux.
 With Foundry and Solidity cached, Linux exported the EVM sample without network
 access. Five players completed it through Compose with image pulls disabled.
+The Windows 2.0.0 CLI passed the [Web3 payment example](challenges.md#fund-accounts-and-send-transactions)
+and exported the EVM Dockerfile with its [GHCR digest](install/images-2.0.0.txt).
 Anonymous GHCR pulls and PyPI installation remain open.
 
 | Plan | Evidence | Scope |
@@ -33,13 +39,31 @@ Anonymous GHCR pulls and PyPI installation remain open.
 | 9 · Isolation | Ten two-player runs covered independent state, stop, replacement and expiry. Five concurrent EVM players completed through one Compose service. | Repeat under the event's expected traffic. |
 | 10 · Resources | [Local measurements](deployment.md) cover all ten engines at 0/1/5, process CPU, memory, temporary disk, startup, cleanup and image size. | Size the event host with its actual contracts. |
 | 11 · Maintenance | Windows just ci and hosted Linux validation passed. A clean copy passed setup and the EVM template. | See [development](development.md) for reproduction. |
-| 12–14 · Delivery | [2.0.0 binaries and wheels](https://github.com/TCP1P/chainpit/releases/tag/v2.0.0) passed installation on Windows x64, Linux x64 and macOS arm64. Each wheel installed the exact CLI from its archive. | [PyPI setup](release.md) pending. The original 2.0.0 run skipped GHCR. |
+| 12–14 · Delivery | [2.0.0 binaries and wheels](https://github.com/TCP1P/chainpit/releases/tag/v2.0.0) passed installation on Windows x64, Linux x64 and macOS arm64. Each wheel installed the exact CLI from its archive. | Authenticated GHCR pulls passed. [PyPI setup](release.md) pending. |
 
 The [benchmark snapshot](benchmarks.json) matches commit `84fe330` after
 normalizing Windows line endings in tests/lifecycle.py. Bitcoin timed out
 during one fixture startup and passed a full rerun with unchanged settings.
 
-## Player UI · 2026-12-13
+## EVM authoring and player UI · 2026-12-13
+
+A Windows CLI exported a context that built offline with its matching
+Linux runtime. Docker rejected the tagged 2.0.0 runtime, a different chain
+and an altered source hash. The Windows wheel installed its exact CLI and
+generated all ten projects.
+
+An intermittent browser stop left one Anvil process running, so the next
+five-player run hit capacity. With explicit stop and status checks, 15
+browser runs and 10 groups of five players left no processes behind.
+The cause remains unconfirmed. The matrix now checks the process list.
+
+The source build passed `just ci` and the offline EVM matrix with benchmarks
+(input hash `7c3e9fe7a572`). Anvil confirmed deployer and Alice payments,
+contract deposit, player balance and gas costs. Async author tests checked
+the verifier before and after completion. The Compose image was 316 MiB.
+Idle RSS at 0, 1 and 5 players was 10.5, 31.7 and 109.9 MiB. All five slots
+recovered after simulator exit and the rollback drill passed. The imported
+Counter served 36 HTTPS reads with zero failures and refilled both slots.
 
 The black player passed Chromium layout checks at 320×568, 375×812,
 768×1024, 844×390, 1280×720 and 1600×900 with sample data.

@@ -7,6 +7,7 @@ COPY Cargo.toml Cargo.lock ./
 COPY crates crates
 COPY templates templates
 COPY web web
+COPY python/pyproject.toml python/
 COPY python/src python/src
 
 FROM rust AS launcher

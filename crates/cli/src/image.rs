@@ -79,9 +79,15 @@ pub async fn build(p: &Project, release: bool, export: Option<&Path>) -> Result<
             }
         }
     }
+    let expected = project::runtime_id(chain);
     fs::write(
         root.join("Dockerfile"),
-        format!("FROM {base}\nWORKDIR /challenge\nCOPY . .\n"),
+        format!(
+            "FROM {base}\n\
+             RUN test \"$(chainpit --version)\" = '{expected}' || \
+             {{ echo 'Runtime mismatch. Set CHAINPIT_BASE to the matching {chain} image built from the same checkout as your CLI.' >&2; exit 1; }}\n\
+             WORKDIR /challenge\nCOPY . .\n"
+        ),
     )?;
     if export.is_some() {
         return Ok(json!({"context": root, "image": tag, "release": release}));

@@ -37,6 +37,10 @@ the entire matrix. `tests/player.py` launches five players concurrently against
 a disposable EVM Compose sample. It signs four transactions, confirms the
 fifth player remains unsolved, then completes and stops all five.
 
+The Docker matrix first tries an exported context with a mismatched
+source hash. It must fail at the runtime check. The original context must
+then build with networking disabled.
+
 ## Reproduce the release checks
 
 Run from a Git checkout with Docker Compose and Python 3.13. Image builds

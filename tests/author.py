@@ -701,6 +701,10 @@ def test_export_runtime_files_only(tmp_path):
     result = json.loads(run(root, "build", "--export", str(export), "--json"))
     assert Path(result["context"]) == export
     assert not result["release"]
+    dockerfile = (export / "Dockerfile").read_text()
+    version = run(tmp_path, "--version").strip()
+    assert re.search(rf"'{re.escape(version)} bitcoin [a-f0-9]{{64}}'", dockerfile)
+    assert dockerfile.index("chainpit --version") < dockerfile.index("COPY . .")
     assert {item.name for item in export.iterdir()} == {
         "Dockerfile",
         "chainpit.toml",

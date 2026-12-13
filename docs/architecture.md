@@ -11,6 +11,11 @@ Requests lock only the selected node after lookup. No database is required.
 4. Rust verifies the initial state and exposes player data only when ready.
 5. Stop, expiry or shutdown ends the simulator and releases temporary storage.
 
+The generated Dockerfile compares the expected version, chain and source
+hash with the runtime's `chainpit --version`. The hash covers the launcher,
+shared Rust code, lockfile, SDK and player assets. Pin the image digest for
+the exact simulator and system dependencies. See [deployment](deployment.md).
+
 ## HTTP interface
 
 | Method and route | Purpose |

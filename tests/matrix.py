@@ -5,14 +5,43 @@ import json
 import os
 import re
 import secrets
+import subprocess
 import sys
 import tarfile
 import tempfile
 from pathlib import Path
 
-from compose import read, run, url
+from compose import processes, read, run, url
 from measurements import validate
 from revision import snapshot
+
+
+def check_runtime_match(context: Path, runtime: str, chain: str) -> None:
+    """Try the exported build check with a different source revision."""
+    version = read(
+        "docker",
+        "run",
+        "--rm",
+        "--network",
+        "none",
+        "--entrypoint",
+        "chainpit",
+        runtime,
+        "--version",
+    )
+    assert re.fullmatch(rf"chainpit \d+\.\d+\.\d+ {chain} [a-f0-9]{{64}}", version)
+    dockerfile = (context / "Dockerfile").read_text()
+    assert version in dockerfile
+    stale = dockerfile.replace(version, version[:-64] + "0" * 64)
+    result = subprocess.run(
+        ["docker", "build", "--network", "none", "-f", "-", context],
+        check=False,
+        input=stale,
+        text=True,
+        capture_output=True,
+        timeout=120,
+    )
+    assert result.returncode and "Runtime mismatch" in result.stderr, result.stderr
 
 
 def check_expiry(bundle, tests, image):
@@ -63,7 +92,9 @@ def browsers(source, bundle, chain, image, client, project):
             == "healthy"
         )
         base = url(server)
+        baseline = processes(server)
         run(sys.executable, tests / "connection.py", base, chain, server, client)
+        assert not processes(server) - baseline, "Simulator remained after browser stop"
         check_expiry(bundle, tests, image)
         if chain == "evm":
             run(sys.executable, tests / "player.py", base)
@@ -169,6 +200,7 @@ def verify(source, work, chain, digest, args):
         chain,
         "/bundle",
     )
+    check_runtime_match(work / "context", runtime, chain)
     run("docker", "build", "--network", "none", "-t", image, work / "context")
     server = read(
         "docker", "run", "-d", "--rm", "--network", "none", "-e", "FLAG", image

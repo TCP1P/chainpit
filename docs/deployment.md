@@ -3,13 +3,23 @@
 Install Docker with Compose and the [author tools](chains.md) for your chain.
 `chainpit build` uses the GHCR runtime matching your CLI version. For example,
 Chainpit 2.0.0 on Ethereum requests `ghcr.io/tcp1p/chainpit-evm:2.0.0`.
-If the package is unavailable or you need an offline base, build a local
-runtime in the Chainpit checkout. Replace evm with your chain in both commands.
+The [2.0.0 images](https://github.com/TCP1P/chainpit/actions/runs/49056815077)
+were verified with authenticated pulls. To pin the exact release image, set
+`CHAINPIT_BASE` to your chain's full [digest reference](install/images-2.0.0.txt).
+
+For changes since 2.0.0, offline use or a package you cannot access,
+build a runtime from the same checkout as the CLI and SDK.
+Replace evm with your chain in both commands.
 
 ```sh
 docker build -f docker/Dockerfile --build-arg CHAIN=evm -t chainpit-base:evm .
 export CHAINPIT_BASE=chainpit-base:evm
 ```
+
+In a source build, Docker checks the runtime before copying the challenge.
+If it reports `Runtime mismatch`, rebuild both the CLI and base from the
+same checkout for the selected chain. Regenerate any exported context.
+The released 2.0.0 CLI predates this check.
 
 In the generated project, set FLAG through the event host's environment.
 Use a disposable value for local testing. Bind to localhost behind an HTTPS

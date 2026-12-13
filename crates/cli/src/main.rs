@@ -379,6 +379,10 @@ async fn execute(a: Cli) -> Result<Value> {
 #[cfg(not(feature = "dev"))]
 #[tokio::main(flavor = "multi_thread", worker_threads = 2)]
 async fn main() -> Result<()> {
+    if std::env::args().skip(1).eq(["--version"]) {
+        println!("{}", project::runtime_id(env!("CHAINPIT_CHAIN")));
+        return Ok(());
+    }
     if std::env::args().skip(1).eq(["health"]) {
         let response = adapters::http()
             .get("http://127.0.0.1:8080/health")

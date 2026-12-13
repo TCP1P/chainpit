@@ -8,7 +8,7 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from compose import read
+from compose import processes, read
 from player import flag, launch
 
 
@@ -92,11 +92,7 @@ def sustain(base: str, server: str, config: dict, probe, complete) -> dict:
         with user:
             user.post(base + "/api/stop", json={}, timeout=30).raise_for_status()
 
-    def processes():
-        rows = read("docker", "top", server, "-eo", "pid,comm").splitlines()[1:]
-        return {line.split()[0] for line in rows if line.split()[1] != "chainpit"}
-
-    baseline = processes()
+    baseline = processes(server)
     report = {
         "chain": config["chain"],
         "players": cap,
@@ -144,7 +140,9 @@ def sustain(base: str, server: str, config: dict, probe, complete) -> dict:
                 status = user.get(base + "/api/status", timeout=5)
                 status.raise_for_status()
                 assert "instance" not in status.json(), "Expired session retained"
-        assert not processes() - baseline, "Simulator processes remained after expiry"
+        assert not processes(server) - baseline, (
+            "Simulator processes remained after expiry"
+        )
         report["expired"] = resources(server)
         refill = time.monotonic()
         fresh, new_ids = fill()
@@ -154,7 +152,9 @@ def sustain(base: str, server: str, config: dict, probe, complete) -> dict:
         cleanup = time.monotonic()
         list(pool.map(stop, fresh))
         report["cleanup_seconds"] = round(time.monotonic() - cleanup, 3)
-        assert not processes() - baseline, "Simulator processes remained after stop"
+        assert not processes(server) - baseline, (
+            "Simulator processes remained after stop"
+        )
     assert read("docker", "inspect", "-f", "{{.RestartCount}}", server) == "0"
     return dict(
         report,

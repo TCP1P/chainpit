@@ -94,8 +94,12 @@ def check(browser, base: str, chain: str, *wallet: str) -> None:
                 )
             print(chain, "signed completion and flag display passed at both sizes")
         page.get_by_role("button", name="Stop", exact=True).click()
-        page.get_by_role("button", name="Stop instance").click()
+        with page.expect_response(base + "/api/stop", timeout=30000) as stopped:
+            page.get_by_role("button", name="Stop instance").click()
+        assert stopped.value.ok and stopped.value.json()["stopped"]
         expect(launch).to_be_visible(timeout=30000)
+        status = page.request.get(base + "/api/status").json()
+        assert "instance" not in status and "stage" not in status
         expect(page.locator("#fields")).to_be_empty()
         expect(page.locator("#result")).to_be_empty()
         assert not errors, f"{chain} browser reported an error"

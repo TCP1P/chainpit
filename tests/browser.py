@@ -64,7 +64,9 @@ def check_exports(page, info, base, button):
 
 
 def exercise(browser, base, width, height):
-    page = browser.new_page(viewport={"width": width, "height": height})
+    page = browser.new_page(
+        viewport={"width": width, "height": height}, color_scheme="light"
+    )
     # Never send disposable credentials to the host clipboard.
     page.add_init_script("""Object.defineProperty(navigator, 'clipboard', {
         value: {writeText: async text => {window.copied = text}}
@@ -77,51 +79,33 @@ def exercise(browser, base, width, height):
 
     def layout():
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-        assert page.locator("#scene").evaluate(
-            "c => c.clientWidth === innerWidth && c.clientHeight === innerHeight"
-        )
 
     try:
         page.goto(base)
         launch = button("Launch instance →")
         expect(launch).to_be_visible()
+        expect(page.locator("html")).to_have_css("color-scheme", "dark")
+        page.emulate_media(reduced_motion="reduce")
         button("How to play").click()
+        expect(page.locator("#guide")).to_have_css("animation-name", "none")
+        expect(launch).to_have_css("transition-duration", "0s")
         expect(page.locator("#guide-command")).to_contain_text("cast chain-id")
         page.keyboard.press("Escape")
         expect(button("How to play")).to_be_focused()
+        page.emulate_media(reduced_motion="no-preference")
+        page.evaluate("document.fonts.ready")
         assert page.evaluate("document.fonts.check('600 18px Space')")
-        canvas = page.locator("#scene")
-        expect(canvas).to_be_visible()
-        button("Pause animation").click()
-        expect(button("Play animation")).to_be_visible()
-        # Sample the machine in the live viewport without logging any player data.
-        x, y = (
-            (width * 0.73, height * 0.49) if width > 760 else (width / 2, height * 0.28)
-        )
-        frozen = canvas.evaluate("c => c.toDataURL()")
-        page.wait_for_timeout(120)
-        assert canvas.evaluate("c => c.toDataURL()") == frozen
-        page.mouse.move(x, y)
-        page.mouse.down()
-        page.mouse.move(x + 62, y + 16, steps=5)
-        page.mouse.up()
-        rotated = canvas.evaluate("c => c.toDataURL()")
-        assert rotated != frozen, "Player drag did not rotate the paused scene"
-        page.wait_for_timeout(120)
-        assert canvas.evaluate("c => c.toDataURL()") == rotated
-        button("Play animation").click()
-        page.wait_for_function(
-            "previous => document.querySelector('canvas').toDataURL() !== previous",
-            arg=rotated,
-        )
-        page.emulate_media(reduced_motion="reduce")
-        expect(button("Play animation")).to_be_visible()
+        expect(page.locator("#facts")).to_be_visible()
+        expect(page.locator("#duration")).not_to_be_empty()
+        expect(launch).to_be_in_viewport(ratio=1)
         layout()
         with page.expect_response(base + "/api/start", timeout=120000) as started:
             launch.click()
         info = started.value.json()
         check = button("Check completion")
         expect(check).to_be_visible()
+        expect(page.locator("#workspace")).not_to_have_css("animation-name", "none")
+        expect(page.locator("#facts")).to_be_hidden()
         initial = page.locator("#remaining").inner_text()
         expect(page.locator("#remaining")).not_to_have_text(initial, timeout=3000)
         layout()
@@ -173,6 +157,7 @@ def exercise(browser, base, width, height):
         button("Stop").click()
         button("Stop instance").click()
         expect(launch).to_be_visible()
+        expect(page.locator("#facts")).to_be_visible()
         assert not errors, "Browser reported a JavaScript error"
         print(f"Player flow passed at {width}x{height}")
     finally:

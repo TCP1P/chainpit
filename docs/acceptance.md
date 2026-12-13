@@ -41,14 +41,12 @@ during one fixture startup and passed a full rerun with unchanged settings.
 
 ## Player UI · 2026-12-13
 
-Chromium checked dotenv, Bash, JSON and Python exports at 320, 375 and 1360 px
-with sample data. Coverage includes one-copy key consent, clipboard denial,
-timed dismissal of revealed keys and offscreen pause/resume. The packaged
-adapter suite checks JSON exports against the live player and target.
-The EVM browser suite also checks help dialog focus, row copying,
-explicit test-key copying and the solved view's flag button.
-Viewport coverage and drag rotation while paused passed at 320×568,
-375×812, 768×1024, 844×390, 1280×720 and 1600×900 with sample data.
+The black player passed Chromium layout checks at 320×568, 375×812,
+768×1024, 844×390, 1280×720 and 1600×900 with sample data.
+With a light system preference, the local EVM browser suite passed at
+1280×720 and 375×812. It covered all four copy formats, one-copy key
+consent, clipboard denial, completion, restart and stop. Offline retry,
+launch restoration and cleanup across two tabs also passed.
 
 ## EVM restart rehearsal · 2026-12-12
 

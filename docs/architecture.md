@@ -16,7 +16,7 @@ Requests lock only the selected node after lookup. No database is required.
 | Method and route | Purpose |
 |---|---|
 | GET / | Browser client |
-| GET /player.css, /player.js, /scene.min.js | Embedded player UI and optional animation |
+| GET /player.css, /player.js | Embedded player UI |
 | GET /space-grotesk.woff2, /space-grotesk-OFL.txt | Local typeface and its license |
 | GET /health | Service readiness |
 | GET /api/status | Session, proof challenge and current instance |
@@ -48,8 +48,9 @@ test key which has a dedicated button. A successful completion check replaces
 the check button with the flag and a copy action. Reloading clears the
 displayed flag. Check completion again to retrieve it while the session lasts.
 
-The full-screen cube opens during launch and turns green on completion.
-Drag to rotate it, even while paused. The scene sees the current phase only.
-All controls stay usable if the animation fails to load.
+Before launch, show the objective, network, duration and private instance status.
+After launch, put the countdown and completion check above the connection rows.
+Use brief transitions for state changes and interactions. Respect reduced motion
+and keep the workspace still during status refreshes.
 
 See [chain limits](chains.md) and [trust boundaries](security.md).

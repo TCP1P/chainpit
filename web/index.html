@@ -8,7 +8,6 @@
   <link rel="preload" href="space-grotesk.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="player.css">
   <script defer src="player.js"></script>
-  <script defer src="scene.min.js"></script>
 </head>
 <body>
   <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -21,8 +20,6 @@
     <symbol id="icon-stop" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="3"/></symbol>
     <symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></symbol>
     <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
-    <symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="3"/></symbol>
-    <symbol id="play" viewBox="0 0 24 24"><path d="M6 4v16l13-8z" fill="currentColor"/></symbol>
     <symbol id="pulse" viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></symbol>
     <symbol id="file" viewBox="0 0 24 24"><path d="M5 3h9l5 5v13H5zm9 0v5h5M9 12h6m-6 4h4"/></symbol>
     <symbol id="braces" viewBox="0 0 24 24"><path d="M9 3Q6 3 6 6v3q0 3-3 3 3 0 3 3v3q0 3 3 3M15 3q3 0 3 3v3q0 3 3 3-3 0-3 3v3q0 3-3 3"/></symbol>
@@ -41,27 +38,57 @@
       <path fill="#fa470a" d="m1 23 17 9 17-9v4l-17 9-17-9Z"/>
     </symbol>
   </svg>
-  <canvas id="scene" aria-hidden="true"></canvas>
   <header><nav>
     <strong><svg><use href="#logo"/></svg>Chainpit</strong>
-    <span id="environment">TCP1P / CTF</span>
     <button id="help" aria-haspopup="dialog"><svg><use href="#question"/></svg>How to play</button>
-    <button id="motion" aria-label="Pause animation" title="Pause animation" hidden><svg><use href="#pause"/></svg></button>
   </nav></header>
   <main>
     <section class="hero">
-      <div class="intro">
-        <div class="meta"><span class="network"><svg><use id="network-symbol" href="#cube"/></svg><span id="chain">Blockchain</span></span><span id="state">Connecting</span></div>
-        <h1 id="title">Challenge workspace</h1>
-        <p id="objective"></p>
-        <div id="welcome">
-          <h2 id="launch-title" role="status">Private blockchain</h2>
-          <p id="launch-help">Connecting to the challenge server…</p>
-          <button class="primary" id="start" hidden>Launch instance →</button>
-          <div id="facts" hidden><span><svg><use href="#clock"/></svg><span id="duration"></span></span><span><svg><use href="#lock"/></svg>Private instance</span></div>
-          <progress id="progress" max="5" hidden aria-label="Launch progress"></progress>
-          <noscript>Enable JavaScript to launch a challenge.</noscript>
-        </div>
+      <svg class="mark" viewBox="0 0 180 158" aria-hidden="true">
+        <defs>
+          <pattern id="mesh" width="92" height="50" patternUnits="userSpaceOnUse" x="-2" y="20">
+            <path d="M0 0 92 50M0 50 92 0" fill="none" stroke="#ff9465" stroke-width=".9"/>
+          </pattern>
+          <radialGradient id="aura">
+            <stop stop-color="#ff5000" stop-opacity=".26"/><stop offset="1" stop-color="#f7520f" stop-opacity="0"/>
+          </radialGradient>
+          <radialGradient id="fade">
+            <stop stop-color="white" stop-opacity=".54"/><stop offset="1" stop-color="white" stop-opacity="0"/>
+          </radialGradient>
+          <mask id="falloff" maskUnits="userSpaceOnUse" x="-160" y="-60" width="500" height="270">
+            <ellipse cx="90" cy="75" rx="250" ry="135" fill="url(#fade)"/>
+          </mask>
+          <linearGradient id="face" x2=".8" y2="1">
+            <stop stop-color="#ffb066"/><stop offset="1" stop-color="#ff5818"/>
+          </linearGradient>
+          <linearGradient id="edge">
+            <stop stop-color="#ff6a22"/><stop offset=".5" stop-color="#e53e00"/>
+            <stop offset=".5" stop-color="#ff6e24"/><stop offset="1" stop-color="#ff994e"/>
+          </linearGradient>
+          <g id="layer">
+            <path fill="url(#edge)" d="M19 43v7q0 4 6 7l58 31q7 4 14 0l58-31q6-3 6-7v-7Z"/>
+            <path fill="url(#face)" stroke="#ffbc8e" stroke-width="1.2" d="M25 36 83 5q7-4 14 0l58 31q12 7 0 14L97 81q-7 4-14 0L25 50q-12-7 0-14Z"/>
+          </g>
+        </defs>
+        <ellipse cx="90" cy="82" rx="195" ry="145" fill="url(#aura)"/>
+        <path d="M-160 -60H340V210H-160Z" fill="url(#mesh)" mask="url(#falloff)"/>
+        <use href="#layer" y="60"/>
+        <use href="#layer" y="30" opacity=".87"/>
+        <use href="#layer" opacity=".84"/>
+      </svg>
+      <h1 id="title">Challenge workspace</h1>
+      <p id="objective"></p>
+      <div class="meta">
+        <span class="network"><svg><use id="network-symbol" href="#cube"/></svg><span id="chain">Blockchain</span></span>
+        <span id="facts" hidden><span><svg><use href="#clock"/></svg><span id="duration"></span></span><span><svg><use href="#lock"/></svg>Private instance</span></span>
+        <span id="state">Connecting</span>
+      </div>
+      <div id="welcome">
+        <h2 id="launch-title" role="status">Private blockchain</h2>
+        <p id="launch-help">Connecting to the challenge server…</p>
+        <button class="primary" id="start" hidden>Launch instance →</button>
+        <progress id="progress" max="5" hidden aria-label="Launch progress"></progress>
+        <noscript>Enable JavaScript to launch a challenge.</noscript>
       </div>
     </section>
     <p id="notice" role="status"></p>
@@ -107,8 +134,8 @@
     <div id="toast" role="status"></div>
   </main>
   <footer>
-    <span>Local simulation · Test funds only</span>
-    <span id="rotate" hidden><svg viewBox="0 0 24 24"><path d="M3 11a9 5 0 1 1 4 5m0-4-4 1-1-4m10-3v12"/></svg>Drag to rotate</span>
+    <span>Simulated network · Test funds only</span>
+    <span id="environment">TCP1P / CTF</span>
   </footer>
   <dialog aria-labelledby="confirm-title">
     <form method="dialog">

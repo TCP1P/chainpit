@@ -238,6 +238,7 @@ async function probe({chain, player, rpc}) {
 
 function render(status) {
   const {name, chain, objective, timeout, instance, stage} = status;
+  $('facts').hidden = true;
   const [network, hint, example] = networks[chain];
   document.body.dataset.chain = chain;
   $('network-symbol').setAttribute('href', chain === 'evm' ? '#eth' : '#cube');
@@ -264,11 +265,11 @@ function render(status) {
     }
     clearInstance();
     const duration = timeout % 60 ? timeout + ' seconds' : timeout / 60 + ' min';
-    message('state', 'Ready to launch');
+    message('state');
     message('launch-title');
     message('launch-help');
     $('facts').hidden = false;
-    message('duration', duration + ' session');
+    message('duration', duration);
     message('start', 'Launch instance →');
     return;
   }

@@ -36,14 +36,10 @@ are excluded. Add a chain in the adapter registry, gateway policy, template,
 image and CI matrix.
 Keep the protocol and typed settings in sync with the Python package.
 
-## Player animation
+## Player UI
 
-Edit `web/scene.js`, run `npm ci --prefix web` then `npm run --prefix web build`
-and commit `web/scene.min.js` with the source. Only rebuilding the Three.js
-scene needs Node. One perspective camera projects the cube, debris and
-orbits onto a full-screen canvas. The renderer targets 30 fps and caps the
-drawing buffer at about two million pixels. It pauses in hidden tabs and
-on request. Reduced motion starts with a still frame.
+Edit `web/index.html`, `web/player.css` or `web/player.js` and rebuild the Rust
+binary. It embeds the assets directly. See [browser tests](testing.md).
 
 The Latin variable font comes from `@fontsource-variable/space-grotesk@5.3.1`.
 Keep its [OFL license](../web/space-grotesk-OFL.txt) alongside the font.

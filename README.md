@@ -139,7 +139,8 @@ def deploy(ctx: Context):
 Uncomment the two lines to fund Alice. To see an actual payment, try the
 [EVM transfer and deposit](templates/evm/deploy.py) or the
 [Solana transfer](templates/solana/deploy.py). With the 2.0.0 CLI, copy the
-examples into the generated project. The EVM deposit also needs
+[Web3.py version of the EVM example](https://github.com/TCP1P/chainpit/blob/313443c729b2fa193890e7bde6d4012dcc173991/templates/evm/deploy.py)
+into the generated project. The EVM deposit also needs
 [`deposit()` in Setup.sol](templates/evm/src/Setup.sol).
 
 [Network settings and fixtures](docs/configuration.md) · [Python SDK](docs/sdk.md) · [Debugging](docs/debugging.md)

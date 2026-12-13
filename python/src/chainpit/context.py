@@ -90,7 +90,7 @@ class Context:
 
         return int(Web3.to_wei(value, "ether"))
 
-    def account(self, name: str, balance: str | None = None) -> Account:
+    def account(self, name: str, balance: str | int | None = None) -> Account:
         """Resolve a named account, or provision a new EVM account during setup."""
         if self.config["chain"] != "evm":
             if balance is not None or name not in self._accounts:
@@ -98,20 +98,23 @@ class Context:
                     f"Set [accounts.{name}] and balance in chainpit.toml before launch"
                 )
             return self._accounts[name]
+        from .evm import wei
+
+        amount = wei(balance) if balance is not None else None
         if name not in self._accounts:
             wallet = self.client.eth.account.create()
             account = Account(wallet.address, "0x" + bytes(wallet.key).hex())
-            self.state["accounts"][name] = asdict(account)
-            self._accounts[name] = account
-        account = self._accounts[name]
-        if balance is not None:
-            value, unit = balance.split()
-            amount = self.client.to_wei(value, unit)
+        else:
+            account = self._accounts[name]
+        if amount is not None:
             response = self.client.provider.make_request(
                 "anvil_setBalance", [account.address, hex(amount)]
             )
             if "error" in response:
                 raise RuntimeError(response["error"]["message"])
+        if name not in self._accounts:
+            self.state["accounts"][name] = asdict(account)
+            self._accounts[name] = account
         return account
 
     def balance(self, account: str | Account) -> int:
@@ -147,6 +150,29 @@ class Context:
         """Add a confirmed transaction from a native client to development diagnostics."""
         self.state.setdefault("receipts", []).append(asdict(receipt))
 
+    def transfer(
+        self, recipient: Account | str, amount: int | str, *, sender: Account | None = None
+    ) -> Receipt:
+        """Send native ETH to an account or address. The deployer pays by default."""
+        if self.config["chain"] != "evm":
+            raise ValueError("ctx.transfer is EVM-only. Use your chain's native client.")
+        from .evm import wei
+
+        sender = sender or self.deployer
+        address = recipient.address if isinstance(recipient, Account) else recipient
+        eth = self.client.eth
+        tx: dict[str, Any] = {
+            "from": sender.address,
+            "to": self.client.to_checksum_address(address),
+            "value": wei(amount),
+            "nonce": eth.get_transaction_count(sender.address, "pending"),
+            "chainId": eth.chain_id,
+            "gasPrice": eth.gas_price,
+        }
+        tx["gas"] = eth.estimate_gas(tx)
+        _, receipt = self._send(tx, sender, "transfer")
+        return receipt
+
     def transact(self, call: Any, sender: Account | None = None, value: int = 0) -> Any:
         """Sign and confirm an EVM call as the player, or a named test account."""
         from web3.exceptions import ContractCustomError
@@ -161,29 +187,33 @@ class Context:
                     "nonce": eth.get_transaction_count(sender.address, "pending"),
                 }
             )
-            signed = eth.account.sign_transaction(tx, sender.key)
-            txid = eth.send_raw_transaction(signed.raw_transaction)
+            receipt, _ = self._send(tx, sender, "call")
+            return receipt
         except ContractCustomError as exc:
             from .evm import explain_revert
 
             explain_revert(exc, getattr(call, "contract_abi", None) or call.abi)
             raise
+
+    def _send(self, tx: dict[str, Any], sender: Account, operation: str) -> tuple[Any, Receipt]:
+        eth = self.client.eth
+        signed = eth.account.sign_transaction(tx, sender.key)
+        txid = eth.send_raw_transaction(signed.raw_transaction)
         receipt = eth.wait_for_transaction_receipt(
             txid, timeout=self.config["instance"]["startup_timeout"], poll_latency=0.1
         )
         if not receipt.status:
             raise RuntimeError(f"Transaction {txid.hex()} reverted")
-        self.record_receipt(
-            Receipt(
-                "deploy" if receipt.contractAddress else "call",
-                self.client.to_hex(txid),
-                receipt.blockNumber,
-                receipt.gasUsed,
-                receipt.contractAddress,
-            )
+        summary = Receipt(
+            "deploy" if receipt.contractAddress else operation,
+            self.client.to_hex(txid),
+            receipt.blockNumber,
+            receipt.gasUsed,
+            receipt.contractAddress,
         )
+        self.record_receipt(summary)
         self.log.info("Confirmed %s in block %s", txid.hex(), receipt.blockNumber)
-        return receipt
+        return receipt, summary
 
     def deploy(self, name: str, *args: Any, alias: str | None = None, value: int = 0) -> Any:
         """Deploy a Foundry artifact with positional constructor arguments."""
@@ -219,14 +249,35 @@ class Context:
 
     def is_solved(self) -> bool:
         """Evaluate the configured completion condition against this simulator."""
+        result = self._completion()
+        if asyncio.iscoroutine(result):
+            try:
+                asyncio.get_running_loop()
+            except RuntimeError:
+                pass
+            else:
+                result.close()
+                raise RuntimeError("Use await ctx.is_solved_async() inside an async function")
+            result = asyncio.run(result)
+        return self._checked_result(result)
+
+    async def is_solved_async(self) -> bool:
+        """Run an async verifier on the caller's event loop, or use the normal check."""
+        result = self._completion()
+        if asyncio.iscoroutine(result):
+            result = await result
+        return self._checked_result(result)
+
+    @staticmethod
+    def _checked_result(result: object) -> bool:
+        if not isinstance(result, bool):
+            raise TypeError("verify(ctx) must return a boolean")
+        return result
+
+    def _completion(self) -> Any:
         if script := self.config["challenge"].get("verify"):
             verify = runpy.run_path(script)["verify"]
-            result = verify(self)
-            if asyncio.iscoroutine(result):
-                result = asyncio.run(result)
-            if not isinstance(result, bool):
-                raise TypeError("verify(ctx) must return a boolean")
-            return result
+            return verify(self)
         if self.config["chain"] != "evm":
             from .native import solved
 

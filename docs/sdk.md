@@ -19,9 +19,10 @@ def deploy(ctx: Context):
 ```
 
 `ctx.account(name, balance=...)` sets an absolute EVM balance without a transaction.
-Omit `balance` to reuse the account without changing its funds. See the
-[transfer examples](challenges.md#fund-accounts-and-send-transactions) to add
-funds through a signed transaction and inspect the receipt.
+Omit `balance` to reuse the account without changing its funds. In a source
+build, both `balance` and `ctx.transfer` accept integer wei or exact strings
+such as `"0.5 ETH"`, `"2 ether"` and `"1 gwei"`. See the
+[transfer examples](challenges.md#fund-accounts-and-send-transactions).
 
 | Member | Use |
 |---|---|
@@ -33,6 +34,7 @@ funds through a signed transaction and inspect the receipt.
 | ctx.deploy(name, *args, alias=None) | Deploy a Foundry artifact |
 | ctx.contract(name) | Resolve a deployed Web3 contract |
 | ctx.account(name, balance=None) | Find a configured account. Dynamic funding is EVM-only |
+| ctx.transfer(recipient, amount, sender=...) | Sign an EVM payment to an account or address and return a confirmed Receipt. Defaults to the deployer. Available after 2.0.0 |
 | ctx.ether("0.25") | Convert an exact ETH amount to wei |
 | ctx.transact(call, sender=None, value=0) | Sign an EVM call with a value in wei. Defaults to the player, so specify the sender in setup. |
 | ctx.balance(account) | Current native balance in base units. Bitcoin counts confirmed outputs |
@@ -42,6 +44,7 @@ funds through a signed transaction and inspect the receipt.
 | ctx.config, ctx.log | Resolved settings and Python logger |
 | ctx.receipts, ctx.record_receipt(receipt) | Inspect or append a confirmed setup transaction |
 | ctx.is_solved() | Query the template's completion condition |
+| await ctx.is_solved_async() | Run a custom async verifier on the current event loop in author tests. Available after 2.0.0 |
 
 For ordered initialization, set `before_deploy` under `[challenge]`. Each
 file exports `setup(ctx)` and may deploy contracts or fund accounts. Return

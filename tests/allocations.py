@@ -48,6 +48,15 @@ def check_transfers(project: Path) -> None:
     assert eth.get_balance(challenge.target) == challenge.ether("0.25")
     fee = receipt.gasUsed * receipt.effectiveGasPrice
     assert challenge.balance(alice) == challenge.ether("2.25") - fee
+    before = challenge.balance(alice)
+    payout = challenge.transfer(challenge.player.address, "1 gwei", sender=alice)
+    assert payout == challenge.receipts[-1]
+    receipt = eth.get_transaction_receipt(payout.transaction)
+    assert receipt["from"] == alice.address and receipt.to == challenge.player.address
+    assert challenge.balance("player") == challenge.allocation() + 10**9
+    assert challenge.balance(alice) == before - 10**9 - receipt.gasUsed * receipt.effectiveGasPrice
+    assert challenge.balance(challenge.account("bob", balance=123)) == 123
+    assert challenge.balance(challenge.account("bob", balance="0.1 ETH")) == 10**17
 """
     else:
         checks = """

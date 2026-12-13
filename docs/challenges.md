@@ -30,8 +30,8 @@ See the [capability table](chains.md) for toolchain versions and limitations.
 
 ## Fund accounts and send transactions
 
-Set the player's initial balance in `chainpit.toml`. For example, to start
-with 15 ETH, edit the two commented lines in the EVM project.
+Set the player's initial balance in `chainpit.toml`. To start with 15 ETH,
+add or edit the player section in the EVM project.
 
 ```toml
 name = "Practice"
@@ -41,8 +41,10 @@ chain = "evm"
 balance = "15 ether"
 ```
 
-For a transfer with a sender, fee and receipt, uncomment the numbered examples
-in `deploy.py`. They use local test funds. Leave the instructions commented.
+For a transfer with a sender, fee and receipt, uncomment the code under the
+numbered instructions in `deploy.py`. The 2.0.0 CLI predates these examples.
+With that release, copy the [Web3.py example](https://github.com/TCP1P/chainpit/blob/313443c729b2fa193890e7bde6d4012dcc173991/templates/evm/deploy.py)
+or the Solana example linked below into your project first.
 
 | Example | What to enable | Expected result |
 |---|---|---|
@@ -55,6 +57,17 @@ project, use `chainpit logs --receipts` to inspect the transactions and
 `chainpit shell` to check `ctx.balance("alice")` in base units.
 The default player balance test still passes because only the author accounts
 pay for these transactions.
+
+To pay the player in a source build after 2.0.0, use `ctx.player` or its
+address. After creating Alice, try this in `deploy(ctx)`.
+
+```python
+payment = ctx.transfer(ctx.player.address, "0.25 ETH", sender=alice)
+ctx.log.info("Payment confirmed in block %s", payment.block)
+```
+
+Alice pays gas. Update the player balance test to expect
+`challenge.allocation() + challenge.ether("0.25")`.
 
 ## Import a Foundry Counter
 

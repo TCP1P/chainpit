@@ -420,6 +420,15 @@ def test_author_build_and_verifier(tmp_path):
         "    name = Path('contract.txt').read_text()\n"
         "    return ctx.contract(name).functions.complete().call()\n"
     )
+    (root / "tests/test_async.py").write_text(
+        "import asyncio\n"
+        "def test_async_completion(challenge):\n"
+        "    async def check():\n"
+        "        assert not await challenge.is_solved_async()\n"
+        "        challenge.transact(challenge.contract('Setup').functions.finish())\n"
+        "        assert await challenge.is_solved_async()\n"
+        "    asyncio.run(check())\n"
+    )
     run(root, "test", "-k", "completion")
     verifier.write_text("def verify(ctx):\n    return 'true'\n")
     assert "must return a boolean" in run(root, "check", success=False)

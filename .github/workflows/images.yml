@@ -51,6 +51,7 @@ jobs:
       packages: write
     strategy:
       fail-fast: false
+      max-parallel: 3
       matrix:
         chain: [evm, solana, bitcoin, starknet, ton, near, cosmos, polkadot, sui, aptos]
     env:
@@ -82,10 +83,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          expected=$(docker image inspect --format '{{.Id}}' "$IMAGE")
-          if ! docker pull "$IMAGE"; then
-            docker push "$IMAGE"
-            docker pull "$IMAGE"
-          fi
-          test "$(docker image inspect --format '{{.Id}}' "$IMAGE")" = "$expected"
+          python .github/scripts/publish_image.py "$IMAGE"
           printf 'Verified `%s`\n' "$IMAGE" >> "$GITHUB_STEP_SUMMARY"

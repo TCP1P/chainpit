@@ -58,6 +58,8 @@ automatically after creating the GitHub release. PyPI runs independently.
 Each job matches the saved runtime to the release commit, verification.json
 and tested Docker image ID. It pushes `ghcr.io/tcp1p/chainpit-<chain>:<version>`
 and pulls the tag back to verify the ID. A conflicting existing ID fails the job.
+Each job makes up to three attempts, checking for an existing image before
+every push. Only a missing tag allows a push.
 
 GitHub Actions uses the repository token with package write permission.
 New packages start private. For anonymous pulls, a package admin must set

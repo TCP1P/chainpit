@@ -1,6 +1,10 @@
 name: Release images
 on:
   workflow_call:
+    inputs:
+      publish:
+        required: true
+        type: boolean
   workflow_dispatch:
     inputs:
       release_run:
@@ -25,14 +29,15 @@ jobs:
       run: ${{ steps.source.outputs.run }}
     steps:
       - id: source
-        name: Match the original tag push to a published release
+        name: Match the tagged workflow run to a published release
         env:
           GH_TOKEN: ${{ github.token }}
           RUN: ${{ inputs.release_run || github.run_id }}
         run: |
           [[ "$RUN" =~ ^[0-9]+$ ]]
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN" > run.json
-          jq -e '.event == "push" and .path == ".github/workflows/release.yml"' run.json
+          jq -e '(.event == "push" or .event == "workflow_dispatch") and
+            .path == ".github/workflows/release.yml"' run.json
           tag=$(jq -r .head_branch run.json)
           [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           commit=$(jq -r .head_sha run.json)
@@ -78,7 +83,7 @@ jobs:
           python tests/revision.py restore candidate "$CHAIN" "$image" "$COMMIT"
           echo "IMAGE=$image" >> "$GITHUB_ENV"
       - name: Publish the versioned image and verify the pulled ID
-        if: github.event_name == 'push' || inputs.publish
+        if: inputs.publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

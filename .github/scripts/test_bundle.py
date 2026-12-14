@@ -27,10 +27,25 @@ class BundleTests(unittest.TestCase):
     def test_checksums(self):
         bundle(self.root, "1.2.3")
         rows = (self.root / "SHA256SUMS").read_text().splitlines()
-        self.assertEqual(len(rows), 9)
+        self.assertEqual(len(rows), 10)
         for line in rows:
             digest, name = line.split("  ")
-            self.assertEqual(digest, hashlib.sha256(name.encode()).hexdigest())
+            data = (self.root / name).read_bytes()
+            self.assertEqual(digest, hashlib.sha256(data).hexdigest())
+
+    def test_installer_pins_the_three_native_wheels(self):
+        bundle(self.root, "1.2.3")
+        lines = (self.root / "evm.txt").read_text().splitlines()
+        self.assertEqual(len(lines), 3)
+        for line in lines:
+            url, marker = line.split(" ; ")
+            self.assertIn("/releases/download/v1.2.3/", url)
+            name, digest = url.rsplit("/", 1)[1].split("#sha256=")
+            self.assertNotIn("-any.whl", name)
+            self.assertEqual(
+                hashlib.sha256((self.root / name).read_bytes()).hexdigest(), digest
+            )
+            self.assertIn("platform_machine", marker)
 
     def test_wrong_version(self):
         with self.assertRaisesRegex(ValueError, "Missing downloads"):

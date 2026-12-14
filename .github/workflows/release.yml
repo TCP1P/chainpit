@@ -2,12 +2,16 @@ name: Release
 on:
   push:
     tags: ['v*.*.*']
+  workflow_dispatch:
+concurrency: release-${{ github.ref }}
 permissions:
   contents: read
 jobs:
   validate:
-    uses: ./.github/workflows/ci.yml
+    if: github.ref_type == 'tag'
+    uses: ./.github/workflows/checks.yml
   adapters:
+    if: github.ref_type == 'tag'
     uses: ./.github/workflows/integration.yml
   distribution:
     needs: validate
@@ -30,12 +34,15 @@ jobs:
   images:
     needs: github
     uses: ./.github/workflows/images.yml
+    with:
+      publish: true
     permissions:
       actions: read
       contents: read
       packages: write
   pypi:
     needs: github
+    if: vars.CHAINPIT_PYPI == 'true'
     environment: pypi
     runs-on: ubuntu-latest
     permissions:
@@ -77,4 +84,4 @@ jobs:
           sha256sum verification.json >> SHA256SUMS
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
             --title "Chainpit ${GITHUB_REF_NAME#v}" --generate-notes \
-            --notes 'Install the wheel for your system with pip to get the CLI and SDK together. The Linux x64, Windows x64 and macOS arm64 archives contain standalone binaries. The any wheel is SDK-only. See the README for quick start commands.' ./*
+            --notes "Install the CLI, SDK and EVM tools with \`python -m pip install -r https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/evm.txt\`. Standalone binaries are available for Linux x64, Windows x64 and macOS arm64. The any wheel is SDK-only." ./*

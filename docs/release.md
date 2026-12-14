@@ -1,5 +1,25 @@
 # Release
 
+## Automatic releases
+
+After CI passes on TCP1P/chainpit's current `main`, a push changing the
+CLI, SDK, templates, web UI, Docker inputs or Rust dependencies triggers a
+patch release. Documentation, CI and repository test changes alone skip it.
+Set the Actions variable `CHAINPIT_AUTO_RELEASE=false` to pause automation.
+
+CI updates all three version files together. An explicit higher stable
+version takes precedence. The bot pushes the version commit and tag atomically,
+then [dispatches Release at the tag](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow).
+Repository rules must allow that push. If dispatch alone fails, run
+`gh workflow run release.yml --ref vX.Y.Z` for the existing unpublished tag.
+For a failed release, rerun the failed jobs in Actions.
+
+Manual stable tags use the same release checks. Only the GitHub release and
+verified GHCR images publish by default. After registering the PyPI publisher,
+set `CHAINPIT_PYPI=true` in Actions variables to include PyPI on future tags.
+
+## Local verification
+
 Keep the version in crates/cli/Cargo.toml, Cargo.lock and python/pyproject.toml
 identical. The CLI embeds the templates and selects the runtime tag from its
 package version. From the checkout on Linux or macOS, run
@@ -27,28 +47,27 @@ creates a project offline on Debian Bookworm. Chain simulators and Python
 packages retain their own platform requirements.
 
 Download `chainpit-bundle` from a successful code PR run. It contains the
-three CLI archives, four Python wheels, source distribution, TON bridge and
-SHA256SUMS. After extraction run `sha256sum --check SHA256SUMS` on Linux
+three CLI archives, four Python wheels, source distribution, TON bridge,
+evm.txt and SHA256SUMS. After extraction run `sha256sum --check SHA256SUMS` on Linux
 or `shasum -a 256 -c SHA256SUMS` on macOS. A missing, empty or unexpected
 archive fails the build before publication.
 
-Before publishing, register chainpit for TCP1P/chainpit with the
+Before enabling PyPI, register chainpit for TCP1P/chainpit with the
 [PyPI trusted publisher](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/)
 for release.yml and the pypi environment. Check the
 [acceptance record](acceptance.md) against the release revision.
 
-An approved stable tag matching `vMAJOR.MINOR.PATCH` triggers release.yml.
+A stable tag matching `vMAJOR.MINOR.PATCH` triggers release.yml.
 It gates publication on CI, the full integration matrix and installation
 tests on Windows, Linux and macOS. The release checks all ten reports for
 matching input hashes and commits, then attaches the bundle, verification.json
-and SHA256SUMS to GitHub. PyPI receives the same wheels and source archive.
+and SHA256SUMS to GitHub. When enabled, PyPI receives the same wheels and source archive.
 The workflow verifies every public digest against the [PyPI JSON API](https://docs.pypi.org/api/json/).
-If publisher setup is pending, finish registration and rerun the failed PyPI job.
 
 While PyPI is pending, the [quick start](../README.md#quick-start) uses
-[platform-specific GitHub wheels](install/evm-2.0.0.txt). After a new release,
-create a new versioned install file from its published wheel URLs and
-SHA256SUMS. Test in a clean virtual environment before changing the README.
+[platform-specific GitHub wheels](install/evm-2.0.0.txt). Each new release
+includes `evm.txt` with versioned URLs and hashes generated from the tested
+wheels. Test in a clean virtual environment before changing the README.
 Keep existing versioned files available for pinned installs.
 
 ## Container images

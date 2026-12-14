@@ -3,6 +3,13 @@
 The [production readiness goal](production.md) remains open. EVM is the primary
 target. Other adapters are [experimental](chains.md).
 
+All 17 [CI jobs for 2.0.1](https://github.com/TCP1P/chainpit/actions/runs/49211442050)
+passed. The [automatic release](https://github.com/TCP1P/chainpit/actions/runs/49214397679)
+published [2.0.1](https://github.com/TCP1P/chainpit/releases/tag/v2.0.1) and
+verified all ten GHCR images after pulling them back. Visibility was unchanged.
+All 11 checksums passed, the three wheels matched their standalone binaries
+and the installer passed on Windows x64. PyPI awaits publisher registration.
+
 All 16 [candidate jobs at e6ad541](https://github.com/TCP1P/chainpit/actions/runs/49062609201)
 passed, including all ten engine integrations, Counter and three platform builds.
 The platform wheels matched the archived binaries. All nine bundle files
@@ -18,7 +25,7 @@ the release on December 13. Package visibility was unchanged. These images
 predate the black player UI. PyPI rejected the upload because no matching
 Trusted Publisher was registered.
 
-The [quick start](../README.md#quick-start) installed 2.0.0 from GitHub on
+The [2.0.0 installer](install/evm-2.0.0.txt) installed 2.0.0 from GitHub on
 Windows and Linux x64. The macOS arm64 download matched the released wheel.
 Locally archived runtimes for all ten chains matched both the Actions ZIP
 digests and the published Docker IDs. Each loaded with the expected SDK and

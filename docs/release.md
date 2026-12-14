@@ -64,11 +64,11 @@ matching input hashes and commits, then attaches the bundle, verification.json
 and SHA256SUMS to GitHub. When enabled, PyPI receives the same wheels and source archive.
 The workflow verifies every public digest against the [PyPI JSON API](https://docs.pypi.org/api/json/).
 
-While PyPI is pending, the [quick start](../README.md#quick-start) uses
-[platform-specific GitHub wheels](install/evm-2.0.0.txt). Each new release
-includes `evm.txt` with versioned URLs and hashes generated from the tested
-wheels. Test in a clean virtual environment before changing the README.
-Keep existing versioned files available for pinned installs.
+The [quick start](../README.md#quick-start) follows the latest release's
+[`evm.txt`](https://github.com/TCP1P/chainpit/releases/latest/download/evm.txt).
+Each release since 2.0.1 includes versioned wheel URLs and hashes generated
+from the tested files. Use the release notes to pin a version. The
+[2.0.0 installer](install/evm-2.0.0.txt) remains available.
 
 ## Container images
 

@@ -23,23 +23,28 @@ environment. This installs the **CLI, SDK, Web3.py and pytest** on Windows x64,
 Linux x64 (glibc 2.17+) and macOS 11+ on Apple Silicon.
 
 ```sh
-python -m pip install -r https://raw.githubusercontent.com/TCP1P/chainpit/main/docs/install/evm-2.0.0.txt
+python -m pip install -r https://github.com/TCP1P/chainpit/releases/latest/download/evm.txt
 chainpit --version
 ```
 
-The [install file](docs/install/evm-2.0.0.txt) selects the matching GitHub
-release wheel and pins its SHA-256 digest. PyPI publication is pending.
+The [latest installer](https://github.com/TCP1P/chainpit/releases/latest/download/evm.txt)
+selects your platform's wheel and checks its SHA-256 digest. For repeatable
+builds, use the versioned install command in the [release notes](https://github.com/TCP1P/chainpit/releases).
+PyPI publication is pending.
 
 <details>
 <summary>Download a wheel or standalone binary</summary>
 
+Open the [latest release](https://github.com/TCP1P/chainpit/releases/latest)
+and match the filename ending to your system.
+
 | System | CLI + SDK | Standalone CLI |
 | --- | --- | --- |
-| Windows x64 | [Wheel](https://github.com/TCP1P/chainpit/releases/download/v2.0.0/chainpit-2.0.0-py3-none-win_amd64.whl) | [Archive](https://github.com/TCP1P/chainpit/releases/download/v2.0.0/chainpit-2.0.0-windows-x64.tar.gz) |
-| Linux x64 | [Wheel](https://github.com/TCP1P/chainpit/releases/download/v2.0.0/chainpit-2.0.0-py3-none-manylinux_2_17_x86_64.whl) | [Archive](https://github.com/TCP1P/chainpit/releases/download/v2.0.0/chainpit-2.0.0-linux-x64.tar.gz) |
-| macOS Apple Silicon | [Wheel](https://github.com/TCP1P/chainpit/releases/download/v2.0.0/chainpit-2.0.0-py3-none-macosx_11_0_arm64.whl) | [Archive](https://github.com/TCP1P/chainpit/releases/download/v2.0.0/chainpit-2.0.0-macos-arm64.tar.gz) |
+| Windows x64 | `win_amd64.whl` | `windows-x64.tar.gz` |
+| Linux x64 | `manylinux_2_17_x86_64.whl` | `linux-x64.tar.gz` |
+| macOS Apple Silicon | `macosx_11_0_arm64.whl` | `macos-arm64.tar.gz` |
 
-[Verify your download against the release checksums](https://github.com/TCP1P/chainpit/releases/tag/v2.0.0).
+Verify your download against `SHA256SUMS` from the same release.
 Run `python -m pip install "./FILENAME.whl[evm,test]"` with your downloaded
 filename. The universal wheel contains only the SDK.
 
@@ -138,9 +143,7 @@ def deploy(ctx: Context):
 
 Uncomment the two lines to fund Alice. To see an actual payment, try the
 [EVM transfer and deposit](templates/evm/deploy.py) or the
-[Solana transfer](templates/solana/deploy.py). With the 2.0.0 CLI, copy the
-[Web3.py version of the EVM example](https://github.com/TCP1P/chainpit/blob/313443c729b2fa193890e7bde6d4012dcc173991/templates/evm/deploy.py)
-into the generated project. The EVM deposit also needs
+[Solana transfer](templates/solana/deploy.py). The EVM deposit also needs
 [`deposit()` in Setup.sol](templates/evm/src/Setup.sol).
 
 [Network settings and fixtures](docs/configuration.md) · [Python SDK](docs/sdk.md) · [Debugging](docs/debugging.md)

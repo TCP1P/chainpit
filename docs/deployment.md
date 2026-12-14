@@ -27,6 +27,13 @@ proxy and forward the full path. The browser needs HTTPS or localhost.
 Use one hostname per challenge. Keep RPC paths out of proxy logs. For example,
 point a dedicated DNS name at a host running Caddy and use this Caddyfile.
 
+For an event that rotates a flag without restarting the challenge service, set
+`CHAINPIT_FLAG_FILE` to a readable file instead of `FLAG`. Chainpit validates
+the file at startup and reads it again only after a player completes the
+challenge. The file must contain a nonempty UTF-8 value no larger than 4 KiB.
+`GET /api/flag-proof` returns availability and the current SHA-256 digest so a
+trusted event checker can confirm delivery without retrieving the flag.
+
 ```caddyfile
 challenge.example.org {
     reverse_proxy 127.0.0.1:8080

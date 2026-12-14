@@ -13,7 +13,7 @@ use axum::{
 };
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use std::{collections::HashMap, path::PathBuf, sync::Arc, time::Duration};
+use std::{collections::HashMap, fs, path::PathBuf, sync::Arc, time::Duration};
 use tokio::sync::{Mutex, RwLock, Semaphore, watch};
 #[cfg(feature = "dev")]
 mod development;
@@ -72,6 +72,7 @@ struct Service {
     out: PathBuf,
     production: bool,
     https: bool,
+    flag: FlagSource,
     secret: String,
     slots: Mutex<Slots>,
     pending: Mutex<HashMap<String, Arc<Pending>>>,
@@ -81,6 +82,49 @@ struct Service {
     debug: bool,
     #[cfg(feature = "dev")]
     watch: bool,
+}
+
+const MAX_FLAG_BYTES: u64 = 4 * 1024;
+
+enum FlagSource {
+    Demo,
+    Environment(String),
+    File(PathBuf),
+}
+
+impl FlagSource {
+    fn production() -> Result<Self> {
+        if let Some(value) = std::env::var_os("CHAINPIT_FLAG_FILE") {
+            let path = PathBuf::from(value);
+            ensure!(
+                !path.as_os_str().is_empty(),
+                "Set CHAINPIT_FLAG_FILE to a readable flag file"
+            );
+            let source = Self::File(path);
+            source
+                .read()
+                .context("Read the configured CHAINPIT_FLAG_FILE")?;
+            return Ok(source);
+        }
+        let value = std::env::var("FLAG").context("Set FLAG for production")?;
+        ensure!(!value.is_empty(), "Set FLAG for production");
+        Ok(Self::Environment(value))
+    }
+
+    fn read(&self) -> Result<String> {
+        match self {
+            Self::Demo => Ok("CHAINPIT{local_demo}".into()),
+            Self::Environment(value) => Ok(value.clone()),
+            Self::File(path) => {
+                let metadata = fs::metadata(path)?;
+                ensure!(metadata.is_file(), "Flag source is not a regular file");
+                ensure!(metadata.len() <= MAX_FLAG_BYTES, "Flag file is too large");
+                let value = fs::read_to_string(path)?.trim().to_string();
+                ensure!(!value.is_empty(), "Flag file is empty");
+                Ok(value)
+            }
+        }
+    }
 }
 fn error(s: StatusCode, msg: &str) -> (StatusCode, String) {
     (s, msg.to_string())
@@ -169,9 +213,16 @@ async fn action(
             .solved()
             .await
             .map_err(|_| error(StatusCode::BAD_GATEWAY, "Could not verify chain state"))?;
-        return Ok(Json(
-            json!({"solved":solved,"flag":if solved{Some(if a.production{std::env::var("FLAG").unwrap()}else{"CHAINPIT{local_demo}".into()})}else{None}}),
-        ));
+        let flag = if solved {
+            Some(
+                a.flag
+                    .read()
+                    .map_err(|_| error(StatusCode::SERVICE_UNAVAILABLE, "Flag unavailable"))?,
+            )
+        } else {
+            None
+        };
+        return Ok(Json(json!({"solved":solved,"flag":flag})));
     }
     if op == "stop" {
         // Stop both the visible instance and any replacement still being built.
@@ -241,6 +292,16 @@ async fn action(
     })
     .await
     .map_err(|_| error(StatusCode::INTERNAL_SERVER_ERROR, "Startup failed"))?
+}
+
+async fn flag_proof(State(a): State<App>) -> Reply {
+    let flag = a
+        .flag
+        .read()
+        .map_err(|_| error(StatusCode::SERVICE_UNAVAILABLE, "Flag unavailable"))?;
+    Ok(Json(
+        json!({"available":true,"sha256":hex::encode(Sha256::digest(flag.as_bytes()))}),
+    ))
 }
 async fn route(a: &Service, id: &str) -> Option<tokio::sync::OwnedRwLockReadGuard<Node>> {
     let slot = a.slots.lock().await.routes.get(id)?.clone();
@@ -442,16 +503,15 @@ pub async fn run(p: Project, port: u16, options: Options) -> Result<()> {
     } = options;
     let production = !cfg!(feature = "dev") || production;
     let https = std::env::var("CHAINPIT_HTTPS").unwrap_or_else(|_| "false".into());
-    if production {
+    let flag = if production {
         ensure!(
             matches!(https.as_str(), "true" | "false"),
             "Set CHAINPIT_HTTPS to true or false"
         );
-        ensure!(
-            std::env::var("FLAG").is_ok_and(|v| !v.is_empty()),
-            "Set FLAG for production"
-        )
-    }
+        FlagSource::production()?
+    } else {
+        FlagSource::Demo
+    };
     let listener =
         tokio::net::TcpListener::bind((if production { "0.0.0.0" } else { "127.0.0.1" }, port))
             .await
@@ -469,6 +529,7 @@ pub async fn run(p: Project, port: u16, options: Options) -> Result<()> {
         out,
         production,
         https: https == "true",
+        flag,
         secret: token(),
         #[cfg(feature = "dev")]
         debug,
@@ -516,6 +577,7 @@ pub async fn run(p: Project, port: u16, options: Options) -> Result<()> {
             get(|| async { include_str!("../../web/space-grotesk-OFL.txt") }),
         )
         .route("/health", get(|| async { "ready" }))
+        .route("/api/flag-proof", get(flag_proof))
         .route("/api/status", get(status))
         .route("/api/{op}", post(action))
         .route("/rpc/{id}", post(rpc))
@@ -595,4 +657,33 @@ pub async fn run(p: Project, port: u16, options: Options) -> Result<()> {
         development::cleanup(&a);
     }
     Ok(result?)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::FlagSource;
+
+    #[test]
+    fn file_flag_is_read_again_after_rotation() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("round-flag");
+        std::fs::write(&path, "flag{round_one}\n").unwrap();
+        let source = FlagSource::File(path.clone());
+        assert_eq!(source.read().unwrap(), "flag{round_one}");
+
+        std::fs::write(path, "flag{round_two}").unwrap();
+        assert_eq!(source.read().unwrap(), "flag{round_two}");
+    }
+
+    #[test]
+    fn file_flag_rejects_empty_and_oversized_values() {
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("round-flag");
+        let source = FlagSource::File(path.clone());
+
+        std::fs::write(&path, "\n").unwrap();
+        assert!(source.read().is_err());
+        std::fs::write(path, vec![b'x'; 4 * 1024 + 1]).unwrap();
+        assert!(source.read().is_err());
+    }
 }

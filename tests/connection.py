@@ -3,13 +3,46 @@
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
 
+from playwright.sync_api import TimeoutError as BrowserTimeout
 from playwright.sync_api import expect, sync_playwright
 
 PRIVATE_IP = "10.13.41.7"
+
+
+def launch_instance(page, base, launch):
+    """Separate client-side proof delays from slow simulator startup."""
+    start = base + "/api/start"
+    failures = []
+
+    def failed(request):
+        if request.url in (start, base + "/api/status"):
+            # Do not include response bodies, URLs or arbitrary browser messages.
+            code = re.match(r"net::ERR_[A-Z_]+", request.failure or "")
+            failures.append(code[0] if code else "network error")
+
+    page.on("requestfailed", failed)
+    try:
+        with (
+            page.expect_response(start, timeout=310000) as response,
+            page.expect_request(start, timeout=45000),
+        ):
+            launch.click()
+        return response.value
+    except BrowserTimeout:
+        state = page.evaluate("""() => ({
+            busy, progress: !document.getElementById('progress').hidden,
+            error: !!document.getElementById('notice').textContent,
+            launchVisible: !document.getElementById('start').hidden
+        })""")
+        print("Launch timeout", state, failures, flush=True)
+        raise
+    finally:
+        page.remove_listener("requestfailed", failed)
 
 
 def submit(instance, server: str, image: str) -> None:
@@ -73,10 +106,9 @@ def check(browser, base: str, chain: str, *wallet: str) -> None:
                 digest = hashlib.sha256(f"{challenge}:{n}".encode()).digest()
                 assert word == int.from_bytes(digest[:4], "big")
         launch = page.get_by_role("button", name="Launch instance")
-        with page.expect_response(base + "/api/start", timeout=310000) as response:
-            launch.click()
-        assert response.value.ok, f"{chain} failed to launch"
-        instance = response.value.json()
+        response = launch_instance(page, base, launch)
+        assert response.ok, f"{chain} failed to launch"
+        instance = response.json()
         assert instance["chain"] == chain
         for width, height in ((1280, 720), (375, 812)):
             page.set_viewport_size({"width": width, "height": height})

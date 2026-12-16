@@ -206,8 +206,18 @@ def exercise_ended(browser, base):
     first = context.new_page()
     try:
         first.goto(base)
+        # Lose the response after the real service accepts the launch.
+        launches = []
+
+        def interrupt(route):
+            launches.append(route.fetch(timeout=90000).status)
+            route.abort()
+
+        first.route(base + "/api/start", interrupt)
         first.locator("#start").click()
         expect(first.locator("#verify")).to_be_visible(timeout=90000)
+        expect(first.locator("#notice")).to_be_empty()
+        assert launches == [200]
         other = context.new_page()
         other.goto(base)
         other.get_by_role("button", name="Stop", exact=True).click()

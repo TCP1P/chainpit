@@ -45,7 +45,9 @@ instance immediately and skips proof of work.
 
 Status includes the public objective and lifetime in seconds. While a launch
 is pending, poll status for `stage` (compiling, starting, initializing,
-deploying or verifying). A reload can resume this view. A successful watch
+deploying or verifying). A reload can resume this view. If the launch response
+is lost, a running instance in status restores the workspace and clears the
+launch error without repeating the request. A successful watch
 rebuild replaces the displayed configuration and credentials together.
 Stop waits for the pending launch to exit. A cancelled start returns HTTP 409.
 Shutdown stops the watcher and cancels outstanding deployments.

@@ -27,12 +27,21 @@ def launch_instance(page, base, launch):
 
     page.on("requestfailed", failed)
     try:
-        with (
-            page.expect_response(start, timeout=310000) as response,
-            page.expect_request(start, timeout=45000),
-        ):
+        with page.expect_request(start, timeout=45000) as sent:
             launch.click()
-        return response.value
+        # A network change can interrupt the POST response after acceptance.
+        # Require a ready workspace and a live session in either case.
+        page.get_by_role("button", name="Test connection").wait_for(timeout=310000)
+        expect(page.locator("#notice")).to_be_empty()
+        status = page.evaluate("fetch('/api/status').then(r => r.json())")
+        instance = status["instance"]
+        response = sent.value.response()
+        if response is not None:
+            assert response.ok and response.json()["rpc"] == instance["rpc"]
+        else:
+            assert sent.value.failure, "Missing launch response"
+            print("Recovered an interrupted launch through session status", failures)
+        return instance
     except BrowserTimeout:
         state = page.evaluate("""() => ({
             busy, progress: !document.getElementById('progress').hidden,
@@ -106,9 +115,7 @@ def check(browser, base: str, chain: str, *wallet: str) -> None:
                 digest = hashlib.sha256(f"{challenge}:{n}".encode()).digest()
                 assert word == int.from_bytes(digest[:4], "big")
         launch = page.get_by_role("button", name="Launch instance")
-        response = launch_instance(page, base, launch)
-        assert response.ok, f"{chain} failed to launch"
-        instance = response.json()
+        instance = launch_instance(page, base, launch)
         assert instance["chain"] == chain
         for width, height in ((1280, 720), (375, 812)):
             page.set_viewport_size({"width": width, "height": height})

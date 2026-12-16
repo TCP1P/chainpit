@@ -308,6 +308,8 @@ function render(status) {
   }
   message('state', stage ? 'Rebuilding' : solved ? 'Solved' : 'Running', 'live');
   if (!active) {
+    // Status can restore a successful launch after the POST response was lost.
+    message('notice');
     active = instance.rpc;
     $('formats').onclick = event => {
       const button = event.target.closest('button[data-format]');

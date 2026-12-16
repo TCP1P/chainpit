@@ -38,7 +38,9 @@ and `verify`. This separation applies to Chainpit. See the
 | GET or POST /rpc/{id}/v1/... | Selected Aptos REST operations |
 
 Use the same session cookie and `X-Chainpit: 1` for actions. Send JSON objects.
-The browser computes the proof automatically. Development launches one local
+The browser computes the proof automatically with Web Crypto. Where it is
+unavailable, the embedded script computes the same SHA-256 proof locally.
+Both paths use the same server verification. Development launches one local
 instance immediately and skips proof of work.
 
 Status includes the public objective and lifetime in seconds. While a launch
@@ -53,7 +55,9 @@ sessions after another tab stops the instance or the service restarts.
 **Copy as** formats `RPC_URL`, `CHAIN`, optional `CHAIN_ID`, `PLAYER_ADDRESS`
 and `TARGET` for dotenv, Bash, JSON or Python. Extra fields are serialized
 as `PUBLISHED_JSON`. The player must opt in to `PLAYER_KEY` for each copy.
-The clipboard fallback selects the text locally and clears it on dismissal.
+Without the Clipboard API, the click handler copies a temporary selection
+and immediately removes it. If copying fails, the manual dialog selects
+the text locally and clears it on dismissal.
 
 **How to play** shows network-specific instructions without leaving the
 session. Tapping a connection row copies its value, except for the masked

@@ -127,6 +127,14 @@ def browsers(source, bundle, chain, image, client, project):
                 )
                 server = read(*compose, "ps", "-q", "challenge")
                 with ingress(bundle, project) as secure:
+                    run(
+                        sys.executable,
+                        tests / "connection.py",
+                        secure,
+                        chain,
+                        server,
+                        client,
+                    )
                     check_exit(secure, server)
                     rollback(bundle, compose, secure, server)
             finally:

@@ -82,7 +82,11 @@ It requires one challenge service, the production launcher and only TCP 8080
 as a published container port. This checks packaging. It does not establish
 which operations an emulator accepts through the gateway.
 
-The matrix runs tests/connection.py on each packaged service. **Test connection**
+The matrix runs tests/connection.py on each packaged service over loopback
+and a private HTTP origin mapped to the same port inside Chromium. It checks
+the browser context, proof, exported endpoint and flag copy without putting
+credentials on the host clipboard. Set `CHAINPIT_TEST_BROWSER=msedge` to
+repeat these checks in an installed Edge browser. **Test connection**
 sends one read to the player endpoint. The test restores a running session,
 uses the matching lifecycle image to sign the sample transaction, checks the
 flag at desktop and phone sizes and stops the instance. On every chain a
@@ -92,8 +96,9 @@ The EVM Compose check runs tests/browser.py with Chromium at desktop and phone
 sizes. It launches, reloads, checks unsolved state, submits a sample transaction,
 retrieves the flag and verifies restart and stop. It also retries after losing
 connectivity, reloads during launch and checks two tabs after stop.
-The EVM job also tests HTTPS with a temporary local CA, simulator exit,
-redacted setup failure and rollback. It checks all five slots after recovery.
+The EVM job repeats the browser journey over HTTPS with a temporary local CA
+and tests simulator exit, redacted setup failure and rollback. It checks all
+five slots after recovery.
 It then runs the [Counter workload](production.md#test-your-own-project) with
 two concurrent players and a 25-second lifetime using the tested runtime.
 

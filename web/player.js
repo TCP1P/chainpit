@@ -90,10 +90,29 @@ manual.onclose = () => {
   selection.value = '';
 };
 
+// HTTP has no async Clipboard API. Keep the copy inside the click gesture.
+function copySelection(value) {
+  const focus = document.activeElement;
+  const text = document.createElement('textarea');
+  text.readOnly = true;
+  text.value = value;
+  text.style.cssText = 'position:fixed;top:0;left:0;opacity:0;pointer-events:none';
+  document.body.append(text);
+  try {
+    text.select();
+    if (!document.execCommand('copy')) throw new Error('Copy unavailable');
+  } finally {
+    text.value = '';
+    text.remove();
+    focus?.focus({preventScroll: true});
+  }
+}
+
 async function copyText(value, label, secret) {
   const current = active;
   try {
-    await navigator.clipboard.writeText(value);
+    if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(value);
+    else copySelection(value);
     if (current !== active) return false;
     message('toast', label + ' copied');
     clearTimeout(toastTimer);
@@ -348,13 +367,8 @@ async function launch() {
   const {challenge} = await api('status');
   let nonce = 0;
   if (challenge) {
-    if (!crypto.subtle) throw new Error('Use HTTPS or localhost to start proof of work.');
     progress('proof');
-    const encoder = new TextEncoder();
-    for (;; nonce++) {
-      const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', encoder.encode(challenge + ':' + nonce)));
-      if (hash[0] === 0 && hash[1] < 4) break;
-    }
+    nonce = await solveProof(challenge);
   }
   progress('starting');
   const current = ++version;

@@ -1,5 +1,6 @@
 """Check a packaged adapter from a browser without a chain-specific wallet."""
 
+import hashlib
 import json
 import os
 import subprocess
@@ -7,6 +8,8 @@ import sys
 from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
+
+PRIVATE_IP = "10.13.41.7"
 
 
 def submit(instance, server: str, image: str) -> None:
@@ -39,14 +42,36 @@ def submit(instance, server: str, image: str) -> None:
 
 
 def check(browser, base: str, chain: str, *wallet: str) -> None:
-    page = browser.new_page(viewport={"width": 1280, "height": 720})
-    page.add_init_script("""Object.defineProperty(navigator, 'clipboard', {
-        value: {writeText: async text => {window.copied = text}}
-    })""")
+    secure = PRIVATE_IP not in base
+    page = browser.new_page(
+        viewport={"width": 1280, "height": 720},
+        # The HTTPS rehearsal uses a disposable CA checked by ingress.py.
+        ignore_https_errors=base.startswith("https://127.0.0.1:"),
+    )
+    # Exercise the browser's real copy command on HTTP without touching the OS clipboard.
+    page.add_init_script("""
+        if (navigator.clipboard) {
+            navigator.clipboard.writeText = async text => { window.copied = text };
+        }
+        document.addEventListener('copy', event => {
+            event.preventDefault();
+            const text = document.activeElement;
+            window.copied = text.value.slice(text.selectionStart, text.selectionEnd);
+        });
+    """)
     errors = []
     page.on("pageerror", lambda exc: errors.append(str(exc)))
     try:
         page.goto(base)
+        assert page.evaluate("isSecureContext") == secure
+        assert page.evaluate("!!crypto.subtle") == secure
+        if not secure:
+            assert page.evaluate("!navigator.clipboard")
+            challenge = "0123456789abcdef" * 4
+            for n in [0, 9, 10, 999, 1000, 123456789]:
+                word = page.evaluate("([c, n]) => puzzleHash(c)(n)", [challenge, n])
+                digest = hashlib.sha256(f"{challenge}:{n}".encode()).digest()
+                assert word == int.from_bytes(digest[:4], "big")
         launch = page.get_by_role("button", name="Launch instance")
         with page.expect_response(base + "/api/start", timeout=310000) as response:
             launch.click()
@@ -66,6 +91,7 @@ def check(browser, base: str, chain: str, *wallet: str) -> None:
             page.get_by_role("button", name="Copy as").click()
             page.get_by_role("button", name="JSON").click()
             exported = json.loads(page.evaluate("window.copied"))
+            assert exported["RPC_URL"] == base + instance["rpc"]
             assert exported["CHAIN"] == chain
             assert exported["PLAYER_ADDRESS"] == instance["player"]["address"]
             assert exported["TARGET"] == instance["target"]
@@ -87,8 +113,11 @@ def check(browser, base: str, chain: str, *wallet: str) -> None:
                     page.reload()
                 page.get_by_role("button", name="Check completion").click()
                 result = page.locator("#result")
-                expect(result).to_contain_text("Challenge solved", timeout=20000)
+                page.get_by_text("Challenge solved").wait_for(timeout=20000)
                 assert os.environ["FLAG"] in result.inner_text()
+                page.get_by_role("button", name="Copy Flag", exact=True).click()
+                assert page.evaluate("window.copied") == os.environ["FLAG"]
+                assert page.locator("body > textarea").count() == 0
                 assert page.evaluate(
                     "document.documentElement.scrollWidth <= innerWidth"
                 )
@@ -98,20 +127,31 @@ def check(browser, base: str, chain: str, *wallet: str) -> None:
             page.get_by_role("button", name="Stop instance").click()
         assert stopped.value.ok and stopped.value.json()["stopped"]
         expect(launch).to_be_visible(timeout=30000)
-        status = page.request.get(base + "/api/status").json()
+        status = page.evaluate("fetch('/api/status').then(r => r.json())")
         assert "instance" not in status and "stage" not in status
         expect(page.locator("#fields")).to_be_empty()
         expect(page.locator("#result")).to_be_empty()
         assert not errors, f"{chain} browser reported an error"
-        print(chain, "desktop and mobile RPC, restore and stop passed")
+        print(chain, base, "launch, RPC, restore, copy and stop passed")
     finally:
         page.close()
 
 
 if __name__ == "__main__":
     with sync_playwright() as driver:
-        browser = driver.chromium.launch()
+        # Resolve only inside this browser. Keep a genuine insecure origin
+        # without publishing a test service to the LAN.
+        browser = driver.chromium.launch(
+            channel=os.getenv("CHAINPIT_TEST_BROWSER"),
+            args=[
+                f"--host-resolver-rules=MAP {PRIVATE_IP} 127.0.0.1",
+                "--no-proxy-server",
+            ],
+        )
         try:
-            check(browser, sys.argv[1].rstrip("/"), *sys.argv[2:])
+            base = sys.argv[1].rstrip("/")
+            check(browser, base, *sys.argv[2:])
+            if base.startswith("http://127.0.0.1:"):
+                check(browser, base.replace("127.0.0.1", PRIVATE_IP), *sys.argv[2:])
         finally:
             browser.close()

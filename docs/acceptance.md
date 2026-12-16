@@ -3,6 +3,11 @@
 The [production readiness goal](production.md) remains open. EVM is the primary
 target. Other adapters are [experimental](chains.md).
 
+Edge passed the packaged EVM sample on a private HTTP origin mapped locally,
+localhost, loopback and HTTPS. Each run covered proof of work, connection
+details, RPC, signed completion, flag copy and stop at desktop and phone sizes.
+The private origin had no Web Crypto digest or async clipboard support.
+
 All 17 [CI jobs for 2.0.1](https://github.com/TCP1P/chainpit/actions/runs/49211442050)
 passed. The [automatic release](https://github.com/TCP1P/chainpit/actions/runs/49214397679)
 published [2.0.1](https://github.com/TCP1P/chainpit/releases/tag/v2.0.1) and

@@ -559,7 +559,11 @@ pub async fn run(p: Project, port: u16, options: Options) -> Result<()> {
             get(|| async {
                 (
                     [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
-                    include_str!("../../web/player.js"),
+                    concat!(
+                        include_str!("../../web/proof.js"),
+                        "\n",
+                        include_str!("../../web/player.js")
+                    ),
                 )
             }),
         )

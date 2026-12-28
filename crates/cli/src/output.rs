@@ -5,6 +5,57 @@ fn text(v: &Value) -> &str {
 }
 
 pub fn print(action: &Action, value: &Value) {
+    if matches!(
+        action,
+        Action::Play { .. } | Action::Connect { .. } | Action::Solve { .. }
+    ) || value.get("solved").is_some()
+        || value.get("active").is_some()
+        || value.get("manual").is_some()
+        || value.get("stopped").is_some()
+    {
+        for (label, key) in [
+            ("Workspace", "workspace"),
+            ("Challenge", "name"),
+            ("Chain", "chain"),
+            ("Objective", "objective"),
+            ("Player", "address"),
+            ("Target", "target"),
+            ("Stage", "stage"),
+        ] {
+            if let Some(s) = value[key].as_str() {
+                let safe: String = s.chars().filter(|c| !c.is_control()).collect();
+                println!("{label:12} {safe}");
+            }
+        }
+        if let Some(left) = value["remaining"].as_u64() {
+            println!("Remaining    {}:{:02}", left / 60, left % 60);
+        }
+        if let Some(solved) = value["solved"].as_bool() {
+            println!(
+                "{}",
+                if solved {
+                    "Solved · verified by the server"
+                } else {
+                    "Unsolved"
+                }
+            );
+            if solved && matches!(action, Action::Check | Action::Solve { .. }) {
+                println!("Use challenge.flag() in chainpit shell to view your flag privately.");
+            }
+        }
+        if value["stopped"] == true {
+            println!("Player disconnected.");
+        }
+        if value["active"] == false {
+            println!("No active instance. Run chainpit connect.");
+        }
+        for key in ["message", "next"] {
+            if let Some(s) = value[key].as_str() {
+                println!("{s}");
+            }
+        }
+        return;
+    }
     match action {
         Action::New { .. } | Action::Init { .. } => {
             let planned = value.get("planned");
@@ -77,7 +128,7 @@ pub fn print(action: &Action, value: &Value) {
             }
         }
         Action::Stop => println!("Stopping the local server."),
-        Action::Test { .. } => println!("Author tests passed."),
+        Action::Test { .. } => println!("Tests passed."),
         Action::Build {
             export: Some(_), ..
         } => {

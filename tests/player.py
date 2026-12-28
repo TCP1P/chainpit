@@ -9,6 +9,30 @@ from itertools import count
 
 import requests
 
+FINISH_ABI = [
+    {
+        "type": "function",
+        "name": "finish",
+        "inputs": [],
+        "outputs": [],
+        "stateMutability": "nonpayable",
+    }
+]
+
+
+def sdk_session(base):
+    """Check the standalone SDK and authoritative flag on a disposable sample."""
+    from chainpit import Challenge
+
+    with Challenge(base) as service:
+        ctx = service.start()
+        assert service.current().player.address == ctx.player.address
+        assert service.remaining > 0 and service.flag() is None
+        ctx.transact(ctx.contract(FINISH_ABI).functions.finish())
+        assert ctx.is_solved() and service.flag() == os.environ["FLAG"]
+    assert not service.status()["active"]
+    print("SDK launch, restore, transaction, completion and cleanup passed")
+
 
 def launch(base, timeout=100):
     user = requests.Session()
@@ -52,15 +76,7 @@ def finish(base, info):
     assert client.eth.get_balance(sender.address) == 10**19
     setup = client.eth.contract(
         address=Web3.to_checksum_address(info["target"]),
-        abi=[
-            {
-                "type": "function",
-                "name": "finish",
-                "inputs": [],
-                "outputs": [],
-                "stateMutability": "nonpayable",
-            }
-        ],
+        abi=FINISH_ABI,
     )
     tx = setup.functions.finish().build_transaction(
         {"from": sender.address, "nonce": 0}
@@ -108,4 +124,7 @@ def play(base, count):
 
 
 if __name__ == "__main__":
-    play(sys.argv[1], 5)
+    if "--sdk" in sys.argv:
+        sdk_session(sys.argv[1])
+    else:
+        play(sys.argv[1], 5)

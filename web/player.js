@@ -277,6 +277,7 @@ function render(status) {
   $('progress').hidden = true;
   $('welcome').hidden = !!instance;
   $('start').hidden = !!instance;
+  $('play-cli').hidden = !!instance || !/^https?:\/\/[a-z0-9.:[\]-]+$/i.test(location.origin);
   if (!instance) {
     if (active) {
       document.querySelector('dialog').close();
@@ -434,6 +435,7 @@ for (const op of ['restart', 'stop']) {
   };
 }
 $('start').onclick = () => act('start');
+$('play-cli').onclick = () => copyText('chainpit play ' + location.origin, 'CLI command', false);
 $('help').onclick = () => $('guide').showModal();
 $('verify').onclick = () => act('verify');
 if (location.protocol === 'file:') {

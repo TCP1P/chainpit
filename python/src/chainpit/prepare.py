@@ -147,6 +147,17 @@ def polkadot() -> dict[str, Any]:
     }
 
 
+def _sui_metrics(network: Path) -> None:
+    # Genesis probes a free port but releases it before the validator starts.
+    # Let the kernel allocate it at bind time instead.
+    config, count = re.subn(
+        r"(?m)^( +metrics-address:) .+$", r'\1 "127.0.0.1:0"', network.read_text()
+    )
+    if count != 1:
+        raise ValueError("Expected one Sui validator metrics address in network.yaml")
+    network.write_text(config)
+
+
 def sui() -> dict[str, Any]:
     from nacl.signing import SigningKey
 
@@ -180,6 +191,7 @@ def sui() -> dict[str, Any]:
         raise ValueError("Unsupported Sui genesis config, expected one accounts section")
     genesis.write_text(config)
     command("genesis", "--working-dir", str(folder), "--from-config", str(genesis))
+    _sui_metrics(folder / "network.yaml")
     keystore = folder / "sui.keystore"
     keys = json.loads(keystore.read_text())
     keystore.write_text(json.dumps(keys + [a["key"] for a in accounts.values()]))

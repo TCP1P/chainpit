@@ -24,6 +24,34 @@ class Rpc:
         return result["result"]
 
 
+def client_for(chain: str, rpc: Rpc) -> Any:
+    """Load only the selected chain's SDK."""
+    if chain == "evm":
+        from web3 import Web3
+
+        return Web3(Web3.HTTPProvider(rpc.url))
+    elif chain == "solana":
+        from solana.rpc.async_api import AsyncClient
+
+        return AsyncClient(rpc.url)
+    elif chain == "aptos":
+        from aptos_sdk.async_client import ClientConfig, RestClient
+
+        # Aptos checks the full gas budget before execution. Reserve at most 0.2 APT.
+        config = ClientConfig(max_gas_amount=200_000, gas_unit_price=100)
+        return RestClient(rpc.url + "/v1", config)
+    elif chain == "starknet":
+        from starknet_py.net.full_node_client import FullNodeClient
+
+        return FullNodeClient(node_url=rpc.url)
+    elif chain == "polkadot":
+        from substrateinterface import SubstrateInterface
+
+        return SubstrateInterface(url=rpc.url)
+    else:
+        return rpc
+
+
 def balance(state: dict[str, Any], address: str) -> int:
     """Read a local account's native balance in integer base units."""
     rpc = Rpc(state["rpc"], state.get("auth"))

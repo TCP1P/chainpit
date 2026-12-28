@@ -54,7 +54,7 @@ def check_runtime_match(context: Path, runtime: str, chain: str) -> None:
     assert result.returncode and "Runtime mismatch" in result.stderr, result.stderr
 
 
-def check_expiry(bundle, tests, image):
+def check_expiry(bundle, tests, image, chain):
     original = (bundle / "context/chainpit.toml").read_text(encoding="utf-8")
     config = bundle / "short.toml"
     short = re.sub(r"(?m)^timeout = [0-9]+$", "timeout = 20", original)
@@ -74,7 +74,8 @@ def check_expiry(bundle, tests, image):
         image,
     )
     try:
-        run(sys.executable, tests / "expiry.py", url(server))
+        args = ["--sdk"] if chain == "evm" else []
+        run(sys.executable, tests / "expiry.py", url(server), *args)
     finally:
         run("docker", "stop", server)
 
@@ -106,7 +107,7 @@ def browsers(source, bundle, chain, image, client, project):
         baseline = processes(server)
         run(sys.executable, tests / "connection.py", base, chain, server, client)
         assert not processes(server) - baseline, "Simulator remained after browser stop"
-        check_expiry(bundle, tests, image)
+        check_expiry(bundle, tests, image, chain)
         if chain == "evm":
             run(sys.executable, tests / "player.py", base)
             run(sys.executable, tests / "browser.py", base)
@@ -127,6 +128,13 @@ def browsers(source, bundle, chain, image, client, project):
                 )
                 server = read(*compose, "ps", "-q", "challenge")
                 with ingress(bundle, project) as secure:
+                    run(
+                        sys.executable,
+                        tests / "player.py",
+                        secure,
+                        "--sdk",
+                        env=dict(os.environ, SSL_CERT_FILE=str(bundle / "ca.crt")),
+                    )
                     run(
                         sys.executable,
                         tests / "connection.py",
@@ -170,6 +178,7 @@ def verify(source, work, chain, digest, args):
     print(f"{chain} · offline setup, tests and funding", flush=True)
     run(*isolated, checks, "check")
     run(*isolated, checks, "test")
+    run(*python, checks, "/testing/player_mode.py")
     run(*python, checks, "/testing/allocations.py", chain)
     if chain == "solana":
         run(*python, checks, "/testing/solana_fixture.py")

@@ -8,6 +8,7 @@ Use [production readiness](docs/production.md) for event release criteria.
 ## Find the code
 
 - Start at `crates/cli/src/main.rs` for commands.
+- See [player mode](docs/player.md) for CLI sessions and the public Python client.
 - Use `crates/core` for TOML, scaffolding and tool lookup.
 - Use `crates/adapters` for simulator lifecycle and completion checks.
 - Use `crates/server`, `crates/gateway` and `web` for player behavior.

@@ -12,6 +12,19 @@ and a new player identity on reset. Adapters check configured initial funding.
 Test runs the project's pytest suite. Install the SDK and put the matching CLI
 on PATH for direct pytest.
 
+In an author project, put a private `solve(ctx)` in `solve.py` and run
+`chainpit test --player`. It launches a fresh loopback instance, runs the
+script through the public gateway and independently checks completion.
+Returning true is insufficient. The command tears down the instance on exit.
+Keep the ordinary completion test for release builds. Exports exclude
+`solve.py` and reject explicit inclusion.
+
+In a [player workspace](player.md), `chainpit test` uses a live `player`
+fixture. Transactions persist across tests.
+Run `just verify evm` in the repository to exercise the full player flow,
+including HTTPS and expiry. Substitute any chain ID for its offline player
+and browser checks.
+
 The `challenge` fixture restores an Anvil snapshot after each automining EVM
 test and reloads the deployment context. Timed blocks and other engines use
 a fresh simulator per test. A failed restore fails the suite.

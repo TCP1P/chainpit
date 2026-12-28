@@ -36,7 +36,7 @@ class Context:
         self.log = logging.getLogger("chainpit")
         self.config: dict[str, Any] = state["config"]
         self.settings: dict[str, Any] = self.config.get("settings", {})
-        from .native import Rpc
+        from .native import Rpc, client_for
 
         self.rpc = Rpc(state["rpc"], state.get("auth"))
         self.client: Any
@@ -51,30 +51,10 @@ class Context:
         self.player = self._accounts["player"]
         self.deployer = self._accounts["deployer"]
         self._contracts: dict[str, Any] = {}
+        self.client = client_for(self.config["chain"], self.rpc)
         if self.config["chain"] == "evm":
-            from web3 import Web3
-
-            self.client = Web3(Web3.HTTPProvider(state["rpc"]))
             for name, entry in state["contracts"].items():
                 self._contracts[name] = self.client.eth.contract(**entry)
-        elif self.config["chain"] == "solana":
-            from solana.rpc.async_api import AsyncClient
-
-            self.client = AsyncClient(state["rpc"])
-        elif self.config["chain"] == "aptos":
-            from aptos_sdk.async_client import RestClient
-
-            self.client = RestClient(state["rpc"] + "/v1")
-        elif self.config["chain"] == "starknet":
-            from starknet_py.net.full_node_client import FullNodeClient
-
-            self.client = FullNodeClient(node_url=state["rpc"])
-        elif self.config["chain"] == "polkadot":
-            from substrateinterface import SubstrateInterface
-
-            self.client = SubstrateInterface(url=state["rpc"])
-        else:
-            self.client = self.rpc
 
     def native(self, kind: type[Client]) -> Client:
         """Return the existing native client with a checked type for autocomplete."""

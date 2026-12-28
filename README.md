@@ -6,6 +6,7 @@
 
 <p align="center">
   <a href="#quick-start">Quick start</a> ·
+  <a href="#play-a-challenge">Play</a> ·
   <a href="#player-view">Preview</a> ·
   <a href="#build-your-own">Authoring</a> ·
   <a href="#choose-a-chain">Chains</a> ·
@@ -30,7 +31,8 @@ chainpit --version
 The [latest installer](https://github.com/TCP1P/chainpit/releases/latest/download/evm.txt)
 selects your platform's wheel and checks its SHA-256 digest. For repeatable
 builds, use the versioned install command in the [release notes](https://github.com/TCP1P/chainpit/releases).
-PyPI publication is pending.
+You can also install the [SDK and CLI from PyPI](https://pypi.org/project/chainpit/)
+with `python -m pip install "chainpit[evm,test]"`.
 
 <details>
 <summary>Download a wheel or standalone binary</summary>
@@ -76,6 +78,23 @@ Foundry may download Solidity 0.8.28 on the first build.
 > **Already have a project?** Run `chainpit init --dry-run` in its root to preview
 > additions. Run `chainpit init` to add the missing files and keep your existing code.
 > [See a Foundry import](docs/challenges.md#import-a-foundry-counter).
+
+## Play a challenge
+
+**New in 2.1.** Select **Play with CLI** on the challenge page or try the local
+sample from a second terminal. Remote players only need Python and Chainpit.
+
+```sh
+python -m pip install "chainpit>=2.1"
+chainpit play http://localhost:8080 --dir practice
+cd practice
+chainpit shell
+```
+
+The CLI handles proof of work and reconnects to your session. Inspect
+`ctx.player.address` or `ctx.target`, then exit the shell, edit `solve.py`
+and run `chainpit solve`. The server verifies completion. All ten chains
+share the same [player commands and Python API](docs/player.md).
 
 ## Player view
 

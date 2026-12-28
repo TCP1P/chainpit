@@ -1,5 +1,8 @@
 # Python SDK
 
+Playing a challenge? Start with [Challenge and Player](player.md).
+The author APIs below are for setup and verification.
+
 Install the matching SDK and only the extras you need. From a checkout use
 `python -m pip install -e "./python[evm,test]"`. After publication use
 `python -m pip install "chainpit[evm,test]"`.
@@ -71,6 +74,9 @@ For Aptos, import `publish` from `chainpit.aptos`. Calling
 self-contained Move package with that named address bound to the deployer.
 It uses a private build directory per player. Keep dependencies offline.
 The launcher includes Move.toml and sources/*.move in Aptos images.
+The Aptos client budgets 200,000 gas units at 100 octas each (0.2 APT).
+For larger packages, adjust `ctx.client.client_config.max_gas_amount`
+before publishing. The sender must cover the full budget up front.
 
 For NEAR and Cosmos, the first entry in `ctx.config["challenge"]["artifacts"]`
 is the compiled Wasm path. Both helpers support multiple deployments.

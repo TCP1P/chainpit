@@ -1,8 +1,31 @@
 """Check the published web client against a single-slot, short-lived service."""
 
+import os
 import sys
+import time
 
 from playwright.sync_api import expect, sync_playwright
+
+
+def sdk_expiry(base):
+    """Use the same one-slot EVM service as the browser test."""
+    from chainpit import Challenge
+
+    with Challenge(base) as session:
+        original = session.start().player.address
+        with Challenge(base) as waiting:
+            try:
+                waiting.start()
+            except RuntimeError as error:
+                assert "409" in str(error)
+            else:
+                raise AssertionError("Expected one player slot")
+        assert 0 < session.remaining <= 20
+        time.sleep(session.remaining + 2)
+        assert not session.status()["active"]
+        assert session.start().player.address != original
+    assert not session.status()["active"]
+    print("SDK capacity, expiry, reconnect and cleanup passed")
 
 
 def exercise_expiry(browser, base):
@@ -42,8 +65,10 @@ def exercise_expiry(browser, base):
 
 
 if __name__ == "__main__":
+    if "--sdk" in sys.argv:
+        sdk_expiry(sys.argv[1])
     with sync_playwright() as driver:
-        browser = driver.chromium.launch()
+        browser = driver.chromium.launch(channel=os.getenv("CHAINPIT_TEST_BROWSER"))
         try:
             exercise_expiry(browser, sys.argv[1])
         finally:

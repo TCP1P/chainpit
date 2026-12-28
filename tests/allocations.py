@@ -22,6 +22,9 @@ amounts = {
 chain = sys.argv[1]
 amount, expected = amounts[chain]
 roles = ["player"] if chain in ("bitcoin", "ton") else ["player", "alice"]
+if chain == "aptos":
+    # Both publishing and solving must fit the smaller allocation.
+    roles.append("deployer")
 
 
 def check_transfers(project: Path) -> None:
@@ -99,3 +102,5 @@ with tempfile.TemporaryDirectory() as temp:
     subprocess.run(["chainpit", "check"], cwd=project, check=True)
     if chain in ("evm", "solana"):
         check_transfers(project)
+    elif chain == "aptos":
+        subprocess.run(["chainpit", "test"], cwd=project, check=True)

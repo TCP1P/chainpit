@@ -20,6 +20,8 @@ mod gateway;
 mod image;
 #[cfg(feature = "dev")]
 mod output;
+#[cfg(feature = "dev")]
+mod player;
 #[path = "../../core/project.rs"]
 mod project;
 #[path = "../../server/mod.rs"]
@@ -33,8 +35,8 @@ mod workspace;
 #[derive(Parser)]
 #[command(
     version,
-    about = "Build, test and host blockchain challenges",
-    after_help = "Try: chainpit new hello --chain evm\n     cd hello\n     chainpit run --watch"
+    about = "Build, host and play blockchain challenges",
+    after_help = "Play:    chainpit play https://ctf.example.org\nAuthor:  chainpit new hello --chain evm"
 )]
 struct Cli {
     #[command(subcommand)]
@@ -58,6 +60,34 @@ struct Cli {
 #[cfg(feature = "dev")]
 #[derive(Clone, Subcommand)]
 enum Action {
+    /// Create a player workspace and launch or attach to a challenge
+    Play {
+        url: Option<String>,
+        /// Workspace folder (defaults to the challenge name)
+        #[arg(long)]
+        dir: Option<PathBuf>,
+        /// Pick a chain for an offline workspace
+        #[arg(long)]
+        chain: Option<String>,
+    },
+    /// Connect a player workspace or restore its previous session
+    Connect {
+        #[arg(conflicts_with_all = ["from_json", "env"])]
+        url: Option<String>,
+        /// Import the browser's Copy as JSON file
+        #[arg(long, conflicts_with = "env")]
+        from_json: Option<PathBuf>,
+        /// Use the browser's Copy as Bash environment
+        #[arg(long)]
+        env: bool,
+    },
+    /// Run your own solve.py and check completion
+    Solve {
+        script: Option<PathBuf>,
+        /// Rerun the script on changes against the same live instance
+        #[arg(long)]
+        watch: bool,
+    },
     /// Generate a new challenge
     New {
         name: PathBuf,
@@ -83,10 +113,13 @@ enum Action {
         #[arg(long, default_value_t = 8080)]
         port: u16,
     },
-    /// Check setup, verification and reset
+    /// Check author setup or player completion
     Check,
-    /// Run author pytest tests
+    /// Run workspace pytest tests or verify an author's reference solution
     Test {
+        /// Run private solve.py on a fresh instance through the player API
+        #[arg(long, conflicts_with = "filter")]
+        player: bool,
         /// Select tests using a pytest keyword expression
         #[arg(short = 'k')]
         filter: Option<String>,
@@ -96,7 +129,7 @@ enum Action {
         #[arg(long, default_value_t = 8080)]
         port: u16,
     },
-    /// Inspect the local instance in Python
+    /// Inspect the active author or player context in Python
     Shell,
     /// Print the latest development log
     Logs {
@@ -104,11 +137,11 @@ enum Action {
         #[arg(long)]
         receipts: bool,
     },
-    /// Show the local instance. JSON output includes private connection details
+    /// Show the active session. Author JSON includes private connection details
     Status,
     /// Rebuild and replace the local instance
     Reset,
-    /// Shut down the local development server
+    /// Stop the current player instance or local development server
     Stop,
     /// Inspect resolved settings or generate an editor schema
     Config {
@@ -219,6 +252,9 @@ async fn local(file: PathBuf, cmd: &Action) -> Result<Value> {
 }
 #[cfg(feature = "dev")]
 async fn execute(a: Cli) -> Result<Value> {
+    if let Some(result) = player::dispatch(&a).await? {
+        return Ok(result);
+    }
     let file = a.config.as_deref();
     let output = server::Options {
         json: a.json && !a.quiet,
@@ -332,7 +368,23 @@ async fn execute(a: Cli) -> Result<Value> {
             }
             return Ok(Value::String(toml::to_string_pretty(&p.cfg)?));
         }
-        Action::Test { filter } => {
+        Action::Test { player: true, .. } => {
+            ensure!(
+                p.root.join("solve.py").is_file(),
+                "Add your private solve.py to the project."
+            );
+            server::run(
+                p,
+                0,
+                server::Options {
+                    reference: true,
+                    ..Default::default()
+                },
+            )
+            .await?;
+            return Ok(json!({"solved":true}));
+        }
+        Action::Test { filter, .. } => {
             project::compile(&p).await?;
             return testing::tests(&p, filter, false, a.verbose).await;
         }

@@ -91,6 +91,47 @@ def test_machine_output(tmp_path):
     assert len(json.loads(run(tmp_path, "chains", "--json", "--no-color"))) == 10
 
 
+def test_manual_player_workspace(tmp_path, monkeypatch):
+    run(tmp_path, "play", "--dir", "client", "--chain", "near")
+    root = tmp_path / "client"
+    script = root / "solve.py"
+    script.write_text(
+        "async def solve(ctx):\n    assert ctx.player.address == 'guest'\n"
+    )
+    assert "exists" in run(tmp_path, "play", "--dir", "client", success=False)
+    assert script.read_text().startswith("async def solve")
+    assert "connect" in run(root, "solve", success=False)
+    data = {
+        "CHAIN": "near",
+        "PLAYER_ADDRESS": "guest",
+        "PLAYER_KEY": "not-a-wallet",
+        "TARGET": "practice",
+        "RPC_URL": "https://example.invalid",
+    }
+    bundle = tmp_path / "private.json"
+    bundle.write_text(json.dumps(data))
+    assert "guest" in run(root, "connect", "--from-json", str(bundle))
+    session = root / ".chainpit/session.json"
+    assert data["PLAYER_KEY"] not in session.read_text()
+    assert "browser" in run(root, "check", success=False)
+    shell = run(root, "shell", stdin="print(player.address, client is ctx.client)\n")
+    assert "guest True" in shell
+    assert json.loads(run(root, "solve", "--json"))["manual"]
+    assert "guest" in run(tmp_path, "connect", "--config", str(root / "chainpit.toml"))
+    bundle.write_text(json.dumps({**data, "CHAIN": "solana"}))
+    assert "chain changed" in run(root, "solve", success=False)
+    assert "differs" in run(root, "connect", success=False)
+    for key, value in data.items():
+        monkeypatch.setenv(key, value)
+    run(root, "connect", "--env")
+    assert "guest" in run(root / "tests", "status")
+    script.write_text("def solve(ctx):\n    raise ValueError(ctx.player.key)\n")
+    error = run(root, "solve", success=False)
+    assert "solve.py:2" in error and data["PLAYER_KEY"] not in error
+    run(root, "stop")
+    assert not session.exists()
+
+
 def test_before_project(tmp_path):
     def inspect(*args):
         return json.loads(run(tmp_path, *args, "--json"))
@@ -556,6 +597,26 @@ def test_local_workflow(tmp_path):
         assert "finish()" in info["objective"]
         assert info["instance"]["player"]["address"]
         assert "receipts" not in info["instance"]
+        assert "10000000000000000000" in run(
+            root, "shell", stdin='print(ctx.balance("player"))\n'
+        )
+        practice = json.loads(
+            run(tmp_path, "play", ready["url"], "--dir", "practice", "--json")
+        )
+        assert practice["address"] == info["instance"]["player"]["address"]
+        workspace = tmp_path / "practice"
+        assert not json.loads(run(workspace, "check", "--json"))["solved"]
+        shutil.copyfile(root / "out/Setup.sol/Setup.json", workspace / "abi/Setup.json")
+        (workspace / "solve.py").write_text(
+            "def solve(ctx):\n"
+            "    setup = ctx.contract('Setup')\n"
+            "    if not ctx.is_solved():\n"
+            "        ctx.transact(setup.functions.finish())\n"
+        )
+        assert json.loads(run(workspace, "solve", "--json"))["solved"]
+        assert json.loads(run(workspace, "stop", "--json"))["stopped"]
+        after = json.loads(run(root, "status", "--json"))
+        assert after["instance"]["player"]["address"] == practice["address"]
         receipts = json.loads(run(root, "logs", "--receipts", "--json"))
         assert len(receipts) == 1
         receipt = receipts[0]
@@ -563,9 +624,6 @@ def test_local_workflow(tmp_path):
         assert receipt["contract"] == info["instance"]["target"]
         assert receipt["block"] > 0 and receipt["gas_used"] > 0
         assert receipt["transaction"] in run(root, "logs", "--receipts")
-        assert "10000000000000000000" in run(
-            root, "shell", stdin='print(ctx.balance("player"))\n'
-        )
         refreshed = json.loads(run(root, "reset", "--json"))
         assert refreshed["rpc"] != info["instance"]["rpc"]
         source = root / "src/Setup.sol"
@@ -791,6 +849,7 @@ def test_export_runtime_files_only(tmp_path):
     run(tmp_path, "new", "offline", "--chain", "bitcoin")
     root = tmp_path / "offline"
     (root / ".env").write_text("local only")
+    (root / "solve.py").write_text("def solve(ctx): return True\n")
     export = tmp_path / "bundle"
     result = json.loads(run(root, "build", "--export", str(export), "--json"))
     assert Path(result["context"]) == export
@@ -806,3 +865,15 @@ def test_export_runtime_files_only(tmp_path):
         "verify.py",
     }
     assert "exists" in run(root, "build", "--export", str(export), success=False)
+    with (root / "chainpit.toml").open("a") as config:
+        config.write('\n[challenge]\ninclude = ["solve.py"]\n')
+    error = run(root, "build", "--export", str(tmp_path / "bad"), success=False)
+    assert "Keep private" in error
+
+
+@pytest.mark.skipif(not shutil.which("forge"), reason="requires Foundry")
+def test_reference_requires_server_completion(tmp_path):
+    run(tmp_path, "new", "practice")
+    project = tmp_path / "practice"
+    (project / "solve.py").write_text("def solve(ctx): return True\n")
+    assert "did not complete" in run(project, "test", "--player", success=False)

@@ -115,6 +115,8 @@ def check(browser, base: str, chain: str, *wallet: str) -> None:
                 digest = hashlib.sha256(f"{challenge}:{n}".encode()).digest()
                 assert word == int.from_bytes(digest[:4], "big")
         launch = page.get_by_role("button", name="Launch instance")
+        page.get_by_role("button", name="Play with CLI").click()
+        assert page.evaluate("window.copied") == f"chainpit play {base}"
         instance = launch_instance(page, base, launch)
         assert instance["chain"] == chain
         for width, height in ((1280, 720), (375, 812)):

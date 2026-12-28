@@ -16,6 +16,39 @@ use serde_json::{Value, json};
 use std::fs;
 use tokio::sync::watch;
 
+/// Use the ordinary public routes on loopback, without mounting author controls.
+pub(super) async fn reference(
+    a: App,
+    listener: tokio::net::TcpListener,
+    router: Router,
+) -> Result<()> {
+    let url = format!("http://{}", listener.local_addr()?);
+    let test = async {
+        let args = json!({"command":"reference","url":url});
+        let reply = crate::player::worker(&a.p.root, args, true).await?;
+        ensure!(
+            reply["solved"] == true,
+            "solve.py did not complete the challenge"
+        );
+        let nodes = a.slots.lock().await;
+        ensure!(nodes.routes.len() == 1, "Expected one live player");
+        let node = nodes.routes.values().next().unwrap().read().await;
+        ensure!(
+            node.birth.elapsed().as_secs() < node.ttl && node.solved().await?,
+            "Server did not verify the solution"
+        );
+        Ok(())
+    };
+    let result = tokio::select! {
+        done = test => done,
+        _ = tokio::signal::ctrl_c() => Err(anyhow::anyhow!("Test interrupted")),
+        done = axum::serve(listener,router) => done.map_err(Into::into),
+    };
+    super::cancel_pending(&a).await;
+    super::stop_instances(&a).await;
+    result
+}
+
 pub(super) async fn attach(
     a: &App,
     router: Router<App>,

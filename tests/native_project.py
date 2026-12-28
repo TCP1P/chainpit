@@ -136,6 +136,7 @@ def package(chain: str, output: Path, root: Path) -> None:
     if cargo:
         assert config["challenge"]["build"][-2:] == ["--package", "my-practice"]
 
+    (project / "solve.py").write_text("def solve(ctx): pass\n")
     result = json.loads(
         run("build", "--release", "--export", str(output / "context"), "--json")
     )
@@ -145,6 +146,7 @@ def package(chain: str, output: Path, root: Path) -> None:
             project / artifact
         ).read_bytes()
     assert not (output / "context/tests").exists()
+    assert not (output / "context/solve.py").exists()
     assert not (output / "context/src").exists()
     if chain == "aptos":
         # The CLI compiles Move with the per-instance publisher address.

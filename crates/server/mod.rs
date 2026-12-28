@@ -487,23 +487,49 @@ async fn supervise(a: App) {
 #[derive(Default)]
 pub struct Options {
     pub production: bool,
+    #[cfg(feature = "dev")]
+    pub reference: bool,
     pub watch: bool,
     #[cfg(feature = "dev")]
     pub debug: bool,
     pub json: bool,
 }
 
+async fn cancel_pending(a: &Service) {
+    let stops: Vec<_> = a
+        .pending
+        .lock()
+        .await
+        .values()
+        .map(|p| p.cancel())
+        .collect();
+    for stop in stops {
+        stop.closed().await;
+    }
+}
+
+async fn stop_instances(a: &Service) {
+    let slots = std::mem::take(&mut *a.slots.lock().await);
+    for slot in slots.routes.into_values() {
+        slot.write().await.stop().await;
+    }
+}
+
 pub async fn run(p: Project, port: u16, options: Options) -> Result<()> {
+    #[cfg(not(feature = "dev"))]
+    let reference = false;
     let Options {
         production,
+        #[cfg(feature = "dev")]
+        reference,
         watch,
         #[cfg(feature = "dev")]
         debug,
         json,
     } = options;
-    let production = !cfg!(feature = "dev") || production;
+    let production = !cfg!(feature = "dev") || production || reference;
     let https = std::env::var("CHAINPIT_HTTPS").unwrap_or_else(|_| "false".into());
-    let flag = if production {
+    let flag = if production && !reference {
         ensure!(
             matches!(https.as_str(), "true" | "false"),
             "Set CHAINPIT_HTTPS to true or false"
@@ -512,12 +538,18 @@ pub async fn run(p: Project, port: u16, options: Options) -> Result<()> {
     } else {
         FlagSource::Demo
     };
-    let listener =
-        tokio::net::TcpListener::bind((if production { "0.0.0.0" } else { "127.0.0.1" }, port))
-            .await
-            .with_context(|| {
-                format!("Cannot listen on port {port}. Check for another service using it.")
-            })?;
+    let listener = tokio::net::TcpListener::bind((
+        if production && !reference {
+            "0.0.0.0"
+        } else {
+            "127.0.0.1"
+        },
+        port,
+    ))
+    .await
+    .with_context(|| {
+        format!("Cannot listen on port {port}. Check for another service using it.")
+    })?;
     let port = listener.local_addr()?.port();
     let out = if production {
         project::compile(&p).await?
@@ -528,7 +560,7 @@ pub async fn run(p: Project, port: u16, options: Options) -> Result<()> {
         p,
         out,
         production,
-        https: https == "true",
+        https: https == "true" && !reference,
         flag,
         secret: token(),
         #[cfg(feature = "dev")]
@@ -607,6 +639,10 @@ pub async fn run(p: Project, port: u16, options: Options) -> Result<()> {
             },
         ))
         .with_state(a.clone());
+    #[cfg(feature = "dev")]
+    if reference {
+        return development::reference(a, listener, app).await;
+    }
     let job = tokio::spawn(supervise(a.clone()));
     let url = format!("http://localhost:{port}");
     if json {
@@ -640,22 +676,10 @@ pub async fn run(p: Project, port: u16, options: Options) -> Result<()> {
             // and temporary directory before shutting down the Tokio runtime.
             job.abort();
             let _ = job.await;
-            let stops: Vec<_> = done
-                .pending
-                .lock()
-                .await
-                .values()
-                .map(|p| p.cancel())
-                .collect();
-            for stop in stops {
-                stop.closed().await;
-            }
+            cancel_pending(&done).await;
         })
         .await;
-    let slots = std::mem::take(&mut *a.slots.lock().await);
-    for s in slots.routes.into_values() {
-        s.write().await.stop().await;
-    }
+    stop_instances(&a).await;
     #[cfg(feature = "dev")]
     if !production {
         development::cleanup(&a);

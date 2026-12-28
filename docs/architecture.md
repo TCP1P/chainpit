@@ -5,6 +5,11 @@ directory, a simulator process and a random RPC URL. Restarting the service
 discards instances. The launcher indexes each node by session and by RPC ID.
 Requests lock only the selected node after lookup. No database is required.
 
+The [player CLI](player.md) and browser use the same public routes below.
+The CLI recognizes `mode = "player"` before loading author settings. Its
+short-lived Python worker shares the standalone SDK's session and RPC code.
+No player script is uploaded or run by the remote server.
+
 1. The CLI loads the nearest project and invokes Forge, Cargo, Scarb, Sui or an explicit build command.
 2. The launcher allocates local ports and starts the selected engine.
 3. The adapter waits for readiness and funds the sandbox. Optional Python setup runs once.

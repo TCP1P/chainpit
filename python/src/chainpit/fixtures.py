@@ -9,6 +9,15 @@ from pathlib import Path
 import pytest
 
 from . import Context
+from .player import Player
+
+
+@pytest.fixture
+def player() -> Player:
+    """Use the current player session. Tests share its live on-chain state."""
+    from ._play import current
+
+    return current()
 
 
 class _Runner:

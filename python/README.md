@@ -3,6 +3,22 @@
 Build and test blockchain capture-the-flag challenges with isolated local
 simulators. Each player gets a fresh instance and a funded test account.
 
+## Play a challenge
+
+Use the challenge page's **Play with CLI** command. For a local sample
+running in a separate terminal, use
+
+```sh
+chainpit play http://localhost:8080 --dir practice
+cd practice
+chainpit status
+```
+
+Edit `solve.py` and run `chainpit solve`. Use `chainpit connect` to resume.
+For standalone scripts, `from chainpit import Challenge, Player` works
+without the CLI. See the [player guide](https://github.com/TCP1P/chainpit/blob/main/docs/player.md)
+for all ten chains, optional clients and browser imports.
+
 ## Try the Ethereum example
 
 Install [Foundry](https://getfoundry.sh/) and activate a Python 3.11–3.13

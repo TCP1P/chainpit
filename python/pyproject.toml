@@ -4,8 +4,8 @@ build-backend = "hatchling.build"
 
 [project]
 name = "chainpit"
-version = "2.0.4"
-description = "Build, test and run blockchain CTF challenges with a Rust CLI, Python SDK and pytest fixtures"
+version = "2.1.0"
+description = "Build, test, host and play blockchain CTF challenges with a Rust CLI and Python SDK"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = []

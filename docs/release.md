@@ -15,8 +15,8 @@ Repository rules must allow that push. If dispatch alone fails, run
 For a failed release, rerun the failed jobs in Actions.
 
 Manual stable tags use the same release checks. Only the GitHub release and
-verified GHCR images publish by default. After registering the PyPI publisher,
-set `CHAINPIT_PYPI=true` in Actions variables to include PyPI on future tags.
+verified GHCR images publish by default. Set `CHAINPIT_PYPI=true` in Actions
+variables to include PyPI on future tags.
 
 ## Local verification
 
@@ -52,7 +52,7 @@ evm.txt and SHA256SUMS. After extraction run `sha256sum --check SHA256SUMS` on L
 or `shasum -a 256 -c SHA256SUMS` on macOS. A missing, empty or unexpected
 archive fails the build before publication.
 
-Before enabling PyPI, register chainpit for TCP1P/chainpit with the
+Keep the chainpit project linked to TCP1P/chainpit through the
 [PyPI trusted publisher](https://docs.pypi.org/trusted-publishers/creating-a-project-through-oidc/)
 for release.yml and the pypi environment. Check the
 [acceptance record](acceptance.md) against the release revision.

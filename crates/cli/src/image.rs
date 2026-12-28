@@ -51,7 +51,14 @@ pub async fn build(p: &Project, release: bool, export: Option<&Path>) -> Result<
     .chain(p.cfg.challenge.artifacts.iter())
     {
         let path = crate::config::local(&p.root, rel)?;
-        let dst = root.join(path.strip_prefix(p.root.canonicalize()?)?);
+        let relative = path.strip_prefix(p.root.canonicalize()?)?;
+        ensure!(
+            !relative
+                .iter()
+                .any(|v| v.eq_ignore_ascii_case("solve.py") || v.eq_ignore_ascii_case(".chainpit")),
+            "Keep private solve.py and .chainpit files out of the runtime image"
+        );
+        let dst = root.join(relative);
         fs::create_dir_all(dst.parent().unwrap())?;
         fs::copy(path, dst)?;
     }

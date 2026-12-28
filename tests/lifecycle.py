@@ -144,7 +144,12 @@ def submit(instance, player=None):
 
             # Two validators on a shared runner can outlast the SDK's 20 s wait.
             client = RestClient(
-                endpoint + "/v1", ClientConfig(transaction_wait_in_seconds=90)
+                endpoint + "/v1",
+                ClientConfig(
+                    max_gas_amount=200_000,
+                    gas_unit_price=100,
+                    transaction_wait_in_seconds=90,
+                ),
             )
         if instance["chain"] == "starknet":
             from starknet_py.net.full_node_client import FullNodeClient

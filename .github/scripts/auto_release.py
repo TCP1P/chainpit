@@ -31,18 +31,20 @@ def prepare(base: str) -> str | None:
         raise ValueError("Expected the previous main commit")
     if git("rev-parse", "HEAD") != git("rev-parse", "origin/main"):
         return None
-    if not git("diff", "--name-only", base, "HEAD", "--", *SHIPPED):
-        return None
-
     cli = tomllib.loads(Path(MANIFESTS[0]).read_text(encoding="utf-8"))
     current = cli["package"]["version"]
     if not STABLE.fullmatch("v" + current):
         raise ValueError("Expected a stable CLI version")
     tags = git("tag", "--list", "v*", "--sort=-version:refname").splitlines()
     latest = next((tag for tag in tags if STABLE.fullmatch(tag)), None)
-    if not latest or tuple(map(int, current.split("."))) > tuple(
+    higher = not latest or tuple(map(int, current.split("."))) > tuple(
         map(int, latest[1:].split("."))
-    ):
+    )
+    if not git("diff", "--name-only", base, "HEAD", "--", *SHIPPED):
+        # A workflow repair can finish an explicit release that failed CI before tagging.
+        repair = git("diff", "--name-only", base, "HEAD", "--", ".github/workflows")
+        return "v" + current if latest and higher and repair else None
+    if higher:
         return "v" + current
     if latest != "v" + current:
         raise ValueError(f"Version {current} is behind {latest}. Update the manifests.")

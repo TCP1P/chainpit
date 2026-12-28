@@ -66,6 +66,15 @@ class AutoReleaseTests(unittest.TestCase):
             self.change(name)
         self.assertIsNone(prepare(self.base))
 
+    def test_workflow_repair_preserves_pending_minor(self):
+        self.manifests("2.1.0")
+        pending = self.commit()
+        docs = self.change("docs/guide.md")
+        self.assertIsNone(prepare(pending))
+        self.change(".github/workflows/distribution.yml")
+        self.assertEqual(prepare(docs), "v2.1.0")
+        self.assertFalse(git("diff"))
+
     def test_rerun_and_superseded_head(self):
         sha = self.change()
         git("update-ref", "refs/remotes/origin/main", self.base)

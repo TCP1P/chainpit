@@ -5,6 +5,8 @@
 After CI passes on TCP1P/chainpit's current `main`, a push changing the
 CLI, SDK, templates, web UI, Docker inputs or Rust dependencies triggers a
 patch release. Documentation, CI and repository test changes alone skip it.
+If CI failed before tagging an explicit higher version, a workflow fix
+can finish that pending release without incrementing the version.
 Set the Actions variable `CHAINPIT_AUTO_RELEASE=false` to pause automation.
 
 CI updates all three version files together. An explicit higher stable

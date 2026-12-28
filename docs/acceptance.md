@@ -3,9 +3,9 @@
 The [production readiness goal](production.md) remains open. EVM is the primary
 target. Other adapters are [experimental](chains.md).
 
-## Player mode · 2.1.0 candidate
+## Player mode · 2.1.0
 
-The [release goal](player.md) requires all ten chains from day one. Local
+[Player mode](player.md) shipped for all ten chains. Local
 Docker checks used the generated samples and their native toolchains with
 networking disabled. All ten passed ordinary proof of work, session restore,
 balance, pytest, signed completion, server verification, stop and a private
@@ -22,7 +22,12 @@ completion, flag copy and stop at desktop and phone sizes. A clean Windows
 wheel install generated all ten workspaces and opened a player shell without
 chain extras. The SDK wheel, Windows wheel and source archive passed Twine.
 
-Hosted CI, platform builds outside Windows and publication remain open.
+All 17 [main checks](https://github.com/TCP1P/chainpit/actions/runs/52328576572)
+passed. The [release run](https://github.com/TCP1P/chainpit/actions/runs/52345079087)
+published [2.1.0](https://github.com/TCP1P/chainpit/releases/tag/v2.1.0) for
+Linux x64, Windows x64 and macOS arm64. All ten public GHCR digests and
+five [PyPI distributions](https://pypi.org/project/chainpit/2.1.0/) matched
+the release. A clean Windows install generated all ten player workspaces.
 
 ## Earlier verification
 
@@ -33,7 +38,7 @@ All four wheels and the source archive were verified.
 After the [scheduled failures](https://github.com/TCP1P/chainpit/actions/runs/52272909306),
 both affected local Docker runs passed through browser checks and 0/1/5 benchmarks.
 Aptos SDK 0.13.2 published and solved with 0.25 APT per account. Sui started
-with the original validator metrics port occupied. Hosted verification is pending.
+with the original validator metrics port occupied. Both passed the 2.1.0 matrix.
 
 Edge passed the packaged EVM sample on a private HTTP origin mapped locally,
 localhost, loopback and HTTPS. Each run covered proof of work, connection

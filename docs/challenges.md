@@ -1,6 +1,12 @@
 # Author a challenge
 
+Use an author project to define the initial state and win condition.
+To join someone else's challenge, [start a player workspace](player.md).
+For the Ethereum template, install [Foundry](https://getfoundry.sh/) and
+activate a Python 3.11–3.13 virtual environment.
+
 ```sh
+python -m pip install "chainpit[evm,test]>=2.1"
 chainpit new hello --chain evm
 cd hello
 chainpit run --watch
@@ -27,6 +33,27 @@ Both examples use deploy.py for setup and verify.py for the completion check.
 TON uses contracts/Challenge.tolk and build.cjs. Bitcoin's verifier checks
 the funding output, payment amount and session memo in a single transaction.
 See the [capability table](chains.md) for toolchain versions and limitations.
+
+## Test as a player
+
+Leave the author server running. Open a second terminal next to `hello`
+and use the same Python environment.
+
+```sh
+chainpit play http://localhost:8080 --dir practice
+cd practice
+chainpit status
+```
+
+Try the [EVM practice script](player.md#evm-practice) in `practice/solve.py`.
+Run `chainpit solve` there. To repeat from a clean state, run `chainpit reset`
+in `hello`. A reset replaces the account and contract.
+
+To verify the intended solution independently, save the same script as
+`hello/solve.py` and run `chainpit test --player` from `hello`. This starts a
+fresh instance, runs the script with player privileges and verifies completion.
+Keep this file private. It stays out of exported images. Release builds
+also require the [pytest completion test](testing.md).
 
 ## Fund accounts and send transactions
 

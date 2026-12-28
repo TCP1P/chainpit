@@ -1,5 +1,13 @@
 # Testing
 
+| Command | Player workspace | Author project |
+|---|---|---|
+| `chainpit check` | Read completion from the server | Check a fresh deployment and reset |
+| `chainpit test` | [Test the live session](player.md#check-the-result-with-pytest) with `player` | Run isolated tests with `challenge` |
+| `chainpit test --player` | Use `chainpit solve` here | [Verify a private reference script](challenges.md#test-as-a-player) |
+
+## Author checks
+
 ```sh
 chainpit check
 chainpit test

@@ -1,10 +1,18 @@
 # Python SDK
 
-Playing a challenge? Start with [Challenge and Player](player.md).
-The author APIs below are for setup and verification.
+| Your task | Entry point | Example |
+|---|---|---|
+| Play in a workspace | `solve(ctx: Player)` in `solve.py` | [Sign a transaction](player.md#evm-practice) |
+| Play from a Python program | `Challenge(url).start()` returns a `Player` | [Manage a session](player.md#use-python-directly) |
+| Prepare an instance | `deploy(ctx: Context)` in `deploy.py` | [Fund accounts](challenges.md#fund-accounts-and-send-transactions) |
+
+Players use `ctx.balance()` for their assigned account. Authors use
+`ctx.balance("player")` and can configure other accounts during setup.
+
+## Author setup
 
 Install the matching SDK and only the extras you need. From a checkout use
-`python -m pip install -e "./python[evm,test]"`. After publication use
+`python -m pip install -e "./python[evm,test]"`. From PyPI use
 `python -m pip install "chainpit[evm,test]"`.
 
 A trusted `deploy.py` exports one sync or async function returning a native

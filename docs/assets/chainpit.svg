@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1200 308" width="1200" height="308" role="img" aria-labelledby="title">
-  <title id="title">Chainpit by TCP1P — Blockchain CTF infrastructure</title>
+  <title id="title">Chainpit by TCP1P — Play and build blockchain CTFs</title>
   <defs>
     <radialGradient id="sky" cx="77%" cy="55%" r="63%">
       <stop stop-color="#33245e"/><stop offset=".65" stop-color="#17152b"/><stop offset="1" stop-color="#0e101b"/>
@@ -42,6 +42,6 @@
     <path d="M78 64 97 54l19 10-19 10ZM78 74l19 10 19-10M78 84l19 10 19-10" stroke="#bda9ff" stroke-width="4" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
     <text x="134" y="83" font-size="24" font-weight="bold" letter-spacing="5" fill="#c5b6ff">TCP1P</text>
     <text x="72" y="196" font-size="116" font-weight="bold" letter-spacing="-6" fill="#faf9ff">Chainpit</text>
-    <text x="80" y="253" font-size="33" fill="#c7c8df">Blockchain CTF infrastructure</text>
+    <text x="80" y="253" font-size="30" fill="#c7c8df">Play and build blockchain CTFs</text>
   </g>
 </svg>

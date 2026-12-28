@@ -1,5 +1,12 @@
 # Debugging
 
+**Playing?** From the player directory, run `chainpit status` to check the
+remaining time, `chainpit connect` to resume and `chainpit shell` to inspect
+`ctx.target` and `ctx.published`. After expiry, reconnecting creates new
+state. For an imported session, [refresh the browser export](player.md#use-a-browser-instance).
+
+## Author tools
+
 ```sh
 chainpit doctor
 chainpit config

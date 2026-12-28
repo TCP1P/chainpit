@@ -16,9 +16,9 @@ Repository rules must allow that push. If dispatch alone fails, run
 `gh workflow run release.yml --ref vX.Y.Z` for the existing unpublished tag.
 For a failed release, rerun the failed jobs in Actions.
 
-Manual stable tags use the same release checks. Only the GitHub release and
-verified GHCR images publish by default. Set `CHAINPIT_PYPI=true` in Actions
-variables to include PyPI on future tags.
+Manual stable tags use the same release checks. TCP1P/chainpit publishes
+to GitHub, GHCR and PyPI. The Actions variable `CHAINPIT_PYPI=true` enables
+the PyPI job.
 
 ## Local verification
 
@@ -66,7 +66,7 @@ matching input hashes and commits, then attaches the bundle, verification.json
 and SHA256SUMS to GitHub. When enabled, PyPI receives the same wheels and source archive.
 The workflow verifies every public digest against the [PyPI JSON API](https://docs.pypi.org/api/json/).
 
-The [quick start](../README.md#quick-start) follows the latest release's
+The [EVM installer](../README.md#installation-options) follows the latest release's
 [`evm.txt`](https://github.com/TCP1P/chainpit/releases/latest/download/evm.txt).
 Each release since 2.0.1 includes versioned wheel URLs and hashes generated
 from the tested files. Use the release notes to pin a version. The
